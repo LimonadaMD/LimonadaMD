@@ -20,5 +20,30 @@
 #    along with Limonada.  If not, see <http://www.gnu.org/licenses/>.
 
 # Django
+from django.contrib.auth.models import User
 from django.test import TestCase
 
+# local Django
+from users.models import Profile
+
+
+class ProfileSignalTest(TestCase):
+
+    def test_profile_is_created_automatically_for_new_user(self):
+        user = User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
+        self.assertTrue(Profile.objects.filter(user=user).exists())
+
+    def test_default_utype_is_academic(self):
+        user = User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
+        self.assertEqual(user.profile.utype, 'AC')
+
+    def test_saving_existing_user_does_not_create_a_second_profile(self):
+        user = User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
+        user.first_name = 'John'
+        user.save()
+        self.assertEqual(Profile.objects.filter(user=user).count(), 1)
+
+    def test_user_on_delete_cascade(self):
+        user = User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
+        user.delete()
+        self.assertEqual(Profile.objects.count(), 0)

@@ -21,5 +21,14 @@
 
 # Django
 from django.test import TestCase
+from django.urls import reverse
 
+
+class DocumentationViewTest(TestCase):
+
+    def test_documentation_renders(self):
+        response = self.client.get(reverse('documentation'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'documentation/index.html')
+        self.assertTrue(response.context['documentation'])
 

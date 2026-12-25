@@ -314,24 +314,24 @@ class LipidModelTest(TestCase):
 class TopologyResidueModelTest(TestCase):
 
     def setUp(self):
-        self.topologyresidue = TopologyResidue(residue='POPC')
+        self.topologyresidue = TopologyResidue(name='POPC')
 
     def test_create(self):
-        """TopologyResidue must have residue.
+        """TopologyResidue must have name.
         """
         self.topologyresidue.full_clean()
         self.topologyresidue.save()
         self.assertEqual(1, self.topologyresidue.pk)
 
     def test_name_unique(self):
-        'residue must be unique'
+        'name must be unique'
         self.topologyresidue.save()
-        topres = TopologyResidue(residue='POPC') 
+        topres = TopologyResidue(name='POPC')
         self.assertRaises(IntegrityError, topres.save)
 
     def test_object_name(self):
-        'The topology object name is the residue'
-        expected_object_name = '%s' % self.topologyresidue.residue
+        'The topology residue object name is the name'
+        expected_object_name = '%s' % self.topologyresidue.name
         self.topologyresidue.save()
         self.assertEquals(expected_object_name, str(self.topologyresidue))
 

@@ -259,7 +259,6 @@
                      "data-autocomplete-light-function":"select2",
                      "data-autocomplete-light-url":"/lipid-autocomplete/"});
       $lipid.appendTo($('.form-row:last').children(".lip"));
-      $('[data-autocomplete-light-function]:not(.select2-hidden-accessible)').trigger('autocompleteLightInitialize');
       var $topol = $("<select>", {id:'id_form-'+total+'-topology',name:'form-'+total+'-topology',
                                   class:'form-control-sm w-100'});
       $topol.append($('<option>', {value: '',text: '---------'}));
