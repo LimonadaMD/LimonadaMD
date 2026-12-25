@@ -306,7 +306,7 @@ def LipCreate(request):
                 elif key in lm_data_raw.keys():
                     lm_data[key] = lm_data_raw[key]
             filename = 'media/tmp/%s' % lm_data['lmid']
-            url = 'http://www.lipidmaps.org/data/LMSDRecord.php?Mode=File&LMID=%s' % lm_data['lmid']
+            url = 'https://lipidmaps.org/rest/compound/lm_id/%s/molfile' % lm_data['lmid']
             response = requests.get(url)
             with open('%s.mol' % filename, 'wb') as f:
                 f.write(response.content)

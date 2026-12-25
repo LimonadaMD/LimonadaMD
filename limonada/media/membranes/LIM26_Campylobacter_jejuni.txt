@@ -1,0 +1,7 @@
+[ membrane_1_leaflet_1 ]
+      CJA1   90.7895
+      DPPE    9.2105
+[ membrane_1_leaflet_2 ]
+      DPPE   70.2564
+      POPG        20
+      TOCL    9.7436

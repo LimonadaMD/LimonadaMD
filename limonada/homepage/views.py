@@ -65,6 +65,12 @@ def links(request):
     return render(request, 'homepage/links.html', data)
 
 
+def terms(request):
+
+    data = {'terms': True}
+    return render(request, 'homepage/terms.html', data)
+
+
 def RefList(request):
 
     ref_list = Reference.objects.all().order_by('-year')

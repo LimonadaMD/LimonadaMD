@@ -33,7 +33,7 @@ from membranes.models import MembraneTopol
 
 # local Django
 from .choices import PROPTYPE_CHOICES
-from .models import LI_Property
+from .models import LI_Property, AnalysisSoftware
 
 
 class LI_PropertyAdminForm(forms.ModelForm):
@@ -55,12 +55,14 @@ class LI_PropertyForm(forms.ModelForm):
                                 required=True)
     description = forms.CharField(widget=Textarea(attrs={'class': 'form-control'}),
                                   required=False)
+    software = forms.ModelChoiceField(queryset=AnalysisSoftware.objects.all(),
+                                      widget=autocomplete.ModelSelect2(url='analysissoftware-autocomplete'),
+                                      required=False)
 
     class Meta:
         model = LI_Property
         fields = ['prop', 'membranetopol', 'data_file', 'software', 'description']
-        widgets = {'membranetopol': autocomplete.ModelSelect2(url='membranetopol-autocomplete'),
-                   'software': autocomplete.ModelSelect2(url='analysissoftware-autocomplete')}
+        widgets = {'membranetopol': autocomplete.ModelSelect2(url='membranetopol-autocomplete')}
         labels = {'membranetopol': 'Membrane'}
 
 

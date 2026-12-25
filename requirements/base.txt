@@ -12,4 +12,5 @@ future
 Unidecode
 six
 python-dotenv
-bokeh
+bokeh==2.2.3
+jinja2<3.1

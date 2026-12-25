@@ -5,7 +5,7 @@ LIpid Membranes Open Network And DAtabase
 __Installation__
 
 1. git clone https://github.com/LimonadaMD/LimonadaMD.git
-2. pip install requirements/dev.txt
+2. pip install -r requirements/dev.txt
 3. apt-get install sqlite3 openbabel
 4. sqlite3 db.sqlite3 < db.sqlite3.txt
 5. python manage.py migrate

@@ -208,12 +208,12 @@ def ip_addresses():
 INTERNAL_IPS = ['127.0.0.1']
 
 # User configuration
-GROMACS_33_PATH = '/home/jmcrowet/Software/gmx334/bin/'
-GROMACS_40_PATH = '/home/jmcrowet/Software/gmx407/bin/'
-GROMACS_45_PATH = '/home/jmcrowet/Software/gmx457/build/bin/'
-GROMACS_46_PATH = '/home/jmcrowet/Software/gmx467/build/bin/'
-GROMACS_50_PATH = '/home/jmcrowet/Software/gmx507/build/bin/'
-GROMACS_51_PATH = '/home/jmcrowet/Software/gmx515/build/bin/'
-GROMACS_16_PATH = '/home/jmcrowet/Software/gmx165/build/bin/'
-CHARMM_42_PATH = '/home/jmcrowet/Software/charmm/exec/gnu/'
-AMBER_18_PATH = '/home/jmcrowet/amber18/bin/'
+GROMACS_33_PATH = '/path/gmx334/bin/'
+GROMACS_40_PATH = '/path/gmx407/bin/'
+GROMACS_45_PATH = '/path/gmx457/build/bin/'
+GROMACS_46_PATH = '/path/gmx467/build/bin/'
+GROMACS_50_PATH = '/path/gmx507/build/bin/'
+GROMACS_51_PATH = '/path/gmx515/build/bin/'
+GROMACS_16_PATH = '/path/gmx165/build/bin/'
+CHARMM_42_PATH = '/path/charmm/exec/gnu/'
+AMBER_18_PATH = '/path/amber18/bin/'

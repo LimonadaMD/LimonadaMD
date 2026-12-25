@@ -1,0 +1,11 @@
+# This file was created on february 15, 2021 with Engauge Digitizer 5.2
+#
+# This data is from the table 4 of Ma et al. 2017 (DOI: 10.1021/acs.jctc.6b00856)
+#
+@    title "Membrane thickness as a function of temperature"
+@    xaxis  label "Temperature (K)"
+@    yaxis  label "D (nm)"
+@ s0 legend "286 K"
+@ s1 legend "306 K"
+@TYPE xy
+   0.000    4.540    4.010

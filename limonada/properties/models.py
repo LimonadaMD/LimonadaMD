@@ -77,7 +77,8 @@ class LI_Property(models.Model):
                                  blank=True,
                                  null=True)
     software = models.ForeignKey('properties.AnalysisSoftware',
-                                 on_delete=models.CASCADE)
+                                 on_delete=models.CASCADE,
+                                 null=True)
     index = models.PositiveIntegerField(null=True)
     description = models.TextField(blank=True)
     date = models.DateField(auto_now=True)

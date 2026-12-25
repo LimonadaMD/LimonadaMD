@@ -25,7 +25,7 @@ from django.contrib.auth.decorators import login_required
 
 # local Django
 from .views import (homepage, links, mail, RefCreate, RefDelete, AuthorAutocomplete,
-                    ReferenceAutocomplete, RefList, RefUpdate)
+                    ReferenceAutocomplete, RefList, RefUpdate, terms)
 
 urlpatterns = [
     url(r'^$', homepage, name='homepage'),
@@ -37,4 +37,5 @@ urlpatterns = [
     url(r'^author-autocomplete/$', AuthorAutocomplete.as_view(), name='author-autocomplete'),
     url(r'^links/$', links, name='links'),
     url(r'^mail/$', mail, name='mail'),
+    url(r'^terms-conditions/$', terms, name='terms'),
 ]

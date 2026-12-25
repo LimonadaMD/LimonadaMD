@@ -14,7 +14,7 @@
   {% load homepage_extras %}
   <title>Limonada - {% block title %}{% endblock %}</title>
   <meta name="description" content="{% block description %}{% endblock %}">
-  <meta name="author" content="Jean-Marc Crowet (jeanmarccrowet@gmail.com)">
+  <meta name="author" content="Jean-Marc Crowet (limonada-contact@univ-reims.fr)">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
   <meta charset="utf-8">
   <link rel="icon" href="{% static 'img/favicon.ico' %}">
@@ -23,8 +23,8 @@
   <link rel="stylesheet" href="http://cdn.pydata.org/bokeh/release/bokeh-2.2.3.min.css" type="text/css">
   <link rel="stylesheet" href="http://cdn.pydata.org/bokeh/release/bokeh-widgets-2.2.3.min.css" type="text/css">
   <link rel="stylesheet" href="{% static 'css/limonada.css' %}"/>
-  <script src="http://cdn.pydata.org/bokeh/release/bokeh-2.2.3.min.js"></script>
-  <script src="http://cdn.pydata.org/bokeh/release/bokeh-widgets-2.2.3.min.js"></script>
+  <script src="https://cdn.pydata.org/bokeh/release/bokeh-2.2.3.min.js"></script>
+  <script src="https://cdn.pydata.org/bokeh/release/bokeh-widgets-2.2.3.min.js"></script>
 </head>
 
 <body class="container bg-light">
@@ -146,6 +146,7 @@
             </div>
           </div>
         </div>
+        <p class="text-right"><a href="{% url 'terms' %}" class="text-warning">Terms & conditions</a></p>
       </div>
     </div>
   </footer>
