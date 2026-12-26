@@ -43,8 +43,6 @@ from django.conf import settings
 from django.core.exceptions import SuspiciousOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
 from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.mail import send_mail
@@ -144,11 +142,13 @@ def MemList(request):
             for i in taglist:
                 querylist.append(Q(membrane=Membrane.objects.filter(tag=i)[0]))
             mem_list = mem_list.filter(reduce(operator.or_, querylist)).distinct()
+    else:
+        form_select = SelectMembraneForm()
 
     if 'memid' in request.GET.keys():
         try:
             memid = int(request.GET['memid'])
-        except ValidationError:
+        except ValueError:
             memid = 0
         if memid > 0:
             mem_list = mem_list.filter(id=memid)
@@ -156,7 +156,7 @@ def MemList(request):
     if 'topid' in request.GET.keys():
         try:
             topid = int(request.GET['topid'])
-        except ValidationError:
+        except ValueError:
             topid = 0
         if topid > 0:
             mem_list = mem_list.filter(topolcomposition__topology=topid).distinct()
@@ -164,10 +164,10 @@ def MemList(request):
     if 'curator' in request.GET.keys():
         try:
             curator = int(request.GET['curator'])
-        except ValidationError:
+        except ValueError:
             curator = 0
         if curator > 0:
-            mem_list = mem_list.filter(curator=User.objects.filter(id=curator)[0])
+            mem_list = mem_list.filter(curator=curator)
 
     sort = request.GET.get('sort')
     sortdir = request.GET.get('dir')
@@ -186,7 +186,7 @@ def MemList(request):
     if 'per_page' in request.GET.keys():
         try:
             per_page = int(request.GET['per_page'])
-        except ValidationError:
+        except ValueError:
             per_page = 25
     if per_page not in [10, 25, 100]:
         per_page = 25
@@ -297,6 +297,11 @@ def check_tmp_fields(data):
         raise SuspiciousOperation('Invalid temporary file path')
 
 
+def posted_forcefield(data):
+    ffid = data.get('forcefield', '')
+    return Forcefield.objects.filter(id=ffid).first() if ffid.isdecimal() else None
+
+
 @login_required
 @never_cache
 def MemCreate(request, formset_class, template):
@@ -313,13 +318,11 @@ def MemCreate(request, formset_class, template):
         file_data = {}
         file_data, mempath = FileData(request, 'mem_file', 'mempath', file_data)
         file_data, otherpath = FileData(request, 'other_file', 'otherpath', file_data)
-        ffid = simplejson.loads(request.POST.get('forcefield', None))
-        forcefield = Forcefield.objects.filter(id=ffid)
-        softabb = forcefield[0].software.all()[0].abbreviation
+        forcefield = posted_forcefield(request.POST)
         if os.path.isfile(os.path.join(settings.MEDIA_ROOT, mempath)):
             extension = os.path.splitext(mempath)[1]
-            if softabb[:2] != "AM":
-                merrors = compo_isvalid(mempath, forcefield[0], request.POST)
+            if forcefield and forcefield.software.all()[0].abbreviation[:2] != "AM":
+                merrors = compo_isvalid(mempath, forcefield, request.POST)
         topform = MembraneTopolForm(request.POST, file_data)
         memform = MembraneForm(request.POST)
         formset = formset_class(request.POST)
@@ -500,11 +503,11 @@ def MemCreate(request, formset_class, template):
         data = {'form-TOTAL_FORMS': 1,
                 'form-INITIAL_FORMS': '0',
                 'form-MAX_NUM_FORMS': ''}
-        if 'mem_file' in file_data.keys() and 'forcefield' in topform.data:
+        forcefield = posted_forcefield(request.POST)
+        if 'mem_file' in file_data.keys() and forcefield:
             mem_file = file_data['mem_file']
             ff = topform.data['forcefield']
-            forcefield = Forcefield.objects.filter(id=ff)
-            softabb = forcefield[0].software.all()[0].abbreviation
+            softabb = forcefield.software.all()[0].abbreviation
             if softabb[:2] != "AM":
                 merrors, minfos, data, file_data, rand, fname, extension, mempath, nbmemb = formsetdata(mem_file, ff,
                                                                                                         mempath)
@@ -546,12 +549,11 @@ def MemUpdate(request, pk=None):
             mempath = ''
             file_data, mempath = FileData(request, 'mem_file', 'mempath', file_data)
             softabb = mt.forcefield.software.all()[0].abbreviation
-            ffid = simplejson.loads(request.POST.get('forcefield', None))
-            forcefield = Forcefield.objects.filter(id=ffid)
+            forcefield = posted_forcefield(request.POST)
             if os.path.isfile(os.path.join(settings.MEDIA_ROOT, mempath)):
                 extension = os.path.splitext(mempath)[1]
-                if softabb[:2] != "AM":
-                    merrors = compo_isvalid(mempath, forcefield[0], request.POST)
+                if forcefield and softabb[:2] != "AM":
+                    merrors = compo_isvalid(mempath, forcefield, request.POST)
             otherpath = ''
             file_data, otherpath = FileData(request, 'other_file', 'otherpath', file_data)
             topform = MembraneTopolForm(request.POST, file_data, instance=mt)
@@ -743,7 +745,7 @@ def MemUpdate(request, pk=None):
             data = {'form-TOTAL_FORMS': 1,
                     'form-INITIAL_FORMS': '0',
                     'form-MAX_NUM_FORMS': ''}
-            if 'forcefield' in topform.data:
+            if posted_forcefield(request.POST):
                 ff = topform.data['forcefield']
                 merrors, minfos, data, file_data, rand, fname, extension, mempath, nbmemb = formsetdata(mem_file, ff,
                                                                                                          mempath)
@@ -821,7 +823,7 @@ def MemDetail(request, pk=None):
                 comment.user = request.user
                 comment.save()
                 if request.user != membrane.curator:
-                    email = request.user.email
+                    email = membrane.curator.email
                     subject = 'New comment on your Limonada entry %s' % (membrane.name)
                     text = ''.join(('Dear Mr/Ms %s %s,' % (membrane.curator.first_name, membrane.curator.last_name),
                                     '\n\n%s %s has published the ' % (comment.user.first_name, comment.user.last_name),

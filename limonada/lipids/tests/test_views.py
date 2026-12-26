@@ -426,7 +426,7 @@ class TopDetailViewTest(LipidsTestCase):
         response = self.client.post(reverse('topdetail', args=[self.topology.pk]), {'comment': 'Nice work!'})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(TopComment.objects.filter(topology=self.topology, comment='Nice work!').exists())
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual([m.to for m in mail.outbox], [['mccartney@thebeatles.com']])
 
     def test_curator_commenting_on_own_topology_sends_no_email(self):
         self.client.login(username='paul', password='paulpassword')

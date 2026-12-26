@@ -31,8 +31,6 @@ from dal import autocomplete
 # Django
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.urls import reverse
@@ -82,7 +80,7 @@ def FfList(request):
     if 'ffid' in request.GET.keys():
         try:
             ffid = int(request.GET['ffid'])
-        except ValidationError:
+        except ValueError:
             ffid = 0
         if ffid > 0:
             ff_list = ff_list.filter(id=ffid)
@@ -90,10 +88,10 @@ def FfList(request):
     if 'curator' in request.GET.keys():
         try:
             curator = int(request.GET['curator'])
-        except ValidationError:
+        except ValueError:
             curator = 0
         if curator > 0:
-            ff_list = ff_list.filter(curator=User.objects.filter(id=curator)[0])
+            ff_list = ff_list.filter(curator=curator)
 
     sort = request.GET.get('sort')
     sortdir = request.GET.get('dir')
@@ -107,7 +105,7 @@ def FfList(request):
     if 'per_page' in request.GET.keys():
         try:
             per_page = int(request.GET['per_page'])
-        except ValidationError:
+        except ValueError:
             per_page = 25
     if per_page not in [10, 25, 100]:
         per_page = 25
@@ -148,7 +146,7 @@ def FfDetail(request, pk=None):
                 comment.user = request.user
                 comment.save()
                 if request.user != forcefield.curator:
-                    email = request.user.email
+                    email = forcefield.curator.email
                     subject = 'New comment on your Limonada entry %s_%s' % (forcefield.software.all()[0].name,
                                                                                forcefield.name)
                     message = ''.join(

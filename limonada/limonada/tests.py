@@ -109,6 +109,20 @@ class OtherUsersDataTest(TestCase):
                 data.update(fields)
                 self.assertEqual(self.client.post(url, data).status_code, 400)
 
+    def test_missing_forcefield_shows_the_form_again(self):
+        self.client.force_login(self.john)
+        for url in (reverse('memcreate'), reverse('memupdate', args=[self.membrane.pk])):
+            for button in ('add', 'analyze'):
+                for forcefield in ({}, {'forcefield': ''}, {'forcefield': 'abc'}, {'forcefield': '9999'}):
+                    data = {button: '1', 'mempath': '', 'otherpath': '', 'form-TOTAL_FORMS': '1',
+                            'form-INITIAL_FORMS': '0', 'mem_file': SimpleUploadedFile('m.gro', b'x')}
+                    data.update(forcefield)
+                    with self.subTest(url=url, button=button, forcefield=forcefield):
+                        response = self.client.post(url, data)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertIn('forcefield', response.context['topform'].errors)
+        self.assertEqual(MembraneTopol.objects.count(), 1)
+
     def test_only_the_curator_deletes_a_property(self):
         url = reverse('propdelete', args=[self.prop.pk])
         self.assertEqual(self.client.post(url).status_code, 404)
@@ -179,3 +193,20 @@ class OtherUsersDataTest(TestCase):
         with open('media/tmp/d.xvg', 'wb') as f:
             f.write(b'@TYPE \n@ title "\xe9t\xe9"\n0 1\n1 2\n')
         self.assertTrue(bokeh_data('tmp/d.xvg')[0])
+
+
+class ListParametersTest(TestCase):
+
+    def test_invalid_values_are_ignored(self):
+        params = ('per_page', 'page', 'curator', 'ffid', 'topid', 'memid', 'propid', 'id', 'software', 'softversion',
+                  'forcefield', 'forcefield_type', 'lipid', 'lipids', 'lipidid', 'tags', 'prots', 'author', 'year',
+                  'category', 'main_class', 'sub_class', 'l4_class', 'sort')
+        for name in ('fflist', 'reflist', 'liplist', 'toplist', 'memlist', 'proplist'):
+            for param in params:
+                with self.subTest(name=name, param=param):
+                    self.assertEqual(self.client.get(reverse(name), {param: 'abc'}).status_code, 200)
+
+    def test_unknown_curator_has_no_entry(self):
+        for name in ('fflist', 'liplist', 'toplist', 'memlist'):
+            response = self.client.get(reverse(name), {'curator': '9999'})
+            self.assertEqual(response.context['page_objects'].paginator.count, 0)

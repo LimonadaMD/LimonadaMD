@@ -31,7 +31,6 @@ from dal import autocomplete
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db import transaction
@@ -95,7 +94,7 @@ def RefList(request):
             ref_list = ref_list.filter(reduce(operator.and_, querylist))
         if 'year' in selectparams.keys():
             ref_list = ref_list.filter(year=selectparams['year'])
-        if 'id' in selectparams.keys():
+        if selectparams.get('id', '').isdecimal():
             ref_list = ref_list.filter(id=selectparams['id'])
     else:
         form_select = SelectForm()
@@ -112,7 +111,7 @@ def RefList(request):
     if 'per_page' in request.GET.keys():
         try:
             per_page = int(request.GET['per_page'])
-        except ValidationError:
+        except ValueError:
             per_page = 25
     if per_page not in [10, 25, 100]:
         per_page = 25

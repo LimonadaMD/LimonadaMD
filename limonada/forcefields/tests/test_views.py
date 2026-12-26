@@ -99,7 +99,7 @@ class FfDetailViewTest(ForcefieldsTestCase):
         self.client.login(username='john', password='johnpassword')
         response = self.client.post(reverse('ffdetail', args=[self.forcefield.pk]), {'comment': 'Nice!'})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual([m.to for m in mail.outbox], [['mccartney@thebeatles.com']])
         self.assertIn('Gromacs_martini 2.0', mail.outbox[0].subject)
 
     def test_curator_commenting_sends_no_email(self):

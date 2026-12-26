@@ -35,8 +35,6 @@ from dal import autocomplete
 # Django
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.mail import send_mail
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
@@ -216,13 +214,13 @@ def LipList(request):
                 else:
                     selectparams[param] = request.GET[param]
     if 'category' in selectparams.keys():
-        lipid_list = lipid_list.filter(core=lmdict[selectparams['category']])
+        lipid_list = lipid_list.filter(core=lmdict.get(selectparams['category']))
     if 'main_class' in selectparams.keys():
-        lipid_list = lipid_list.filter(main_class=lmdict[selectparams['main_class']])
+        lipid_list = lipid_list.filter(main_class=lmdict.get(selectparams['main_class']))
     if 'sub_class' in selectparams.keys():
-        lipid_list = lipid_list.filter(sub_class=lmdict[selectparams['sub_class']])
+        lipid_list = lipid_list.filter(sub_class=lmdict.get(selectparams['sub_class']))
     if 'l4_class' in selectparams.keys():
-        lipid_list = lipid_list.filter(l4_class=lmdict[selectparams['l4_class']])
+        lipid_list = lipid_list.filter(l4_class=lmdict.get(selectparams['l4_class']))
     if 'lipidid' in selectparams.keys():
         form_select = SelectLipidForm({'lipidid': selectparams['lipidid']})
         if form_select.is_valid():
@@ -230,16 +228,18 @@ def LipList(request):
             for i in liplist:
                 querylist.append(Q(id=i))
             lipid_list = lipid_list.filter(reduce(operator.or_, querylist))
+        else:
+            form_select = SelectLipidForm()
     else:
         form_select = SelectLipidForm()
 
     if 'curator' in request.GET.keys():
         try:
             curator = int(request.GET['curator'])
-        except ValidationError:
+        except ValueError:
             curator = 0
         if curator > 0:
-            lipid_list = lipid_list.filter(curator=User.objects.filter(id=curator)[0])
+            lipid_list = lipid_list.filter(curator=curator)
 
     sort = request.GET.get('sort')
     sortdir = request.GET.get('dir')
@@ -256,7 +256,7 @@ def LipList(request):
     if 'per_page' in request.GET.keys():
         try:
             per_page = int(request.GET['per_page'])
-        except ValidationError:
+        except ValueError:
             per_page = 25
     if per_page not in [10, 25, 100]:
         per_page = 25
@@ -533,13 +533,13 @@ def TopList(request):
         if 'forcefield' in selectparams.keys():
             top_list = top_list.filter(forcefield=Forcefield.objects.filter(id=selectparams['forcefield'])[0])
         if 'category' in selectclass.keys():
-            top_list = top_list.filter(lipid__core=lmdict[selectclass['category']])
+            top_list = top_list.filter(lipid__core=lmdict.get(selectclass['category']))
         if 'main_class' in selectclass.keys():
-            top_list = top_list.filter(lipid__main_class=lmdict[selectclass['main_class']])
+            top_list = top_list.filter(lipid__main_class=lmdict.get(selectclass['main_class']))
         if 'sub_class' in selectclass.keys():
-            top_list = top_list.filter(lipid__sub_class=lmdict[selectclass['sub_class']])
+            top_list = top_list.filter(lipid__sub_class=lmdict.get(selectclass['sub_class']))
         if 'l4_class' in selectclass.keys():
-            top_list = top_list.filter(lipid__l4_class=lmdict[selectclass['l4_class']])
+            top_list = top_list.filter(lipid__l4_class=lmdict.get(selectclass['l4_class']))
         if 'lipid' in selectparams.keys():
             querylist = []
             for i in liplist:
@@ -547,11 +547,13 @@ def TopList(request):
             top_list = top_list.filter(reduce(operator.or_, querylist))
         if 'altname' in selectparams.keys():
             top_list = top_list.filter(description__icontains=selectparams['altname'])
+    else:
+        form_select = SelectTopologyForm()
 
     if 'topid' in request.GET.keys():
         try:
             topid = int(request.GET['topid'])
-        except ValidationError:
+        except ValueError:
             topid = 0
         if topid > 0:
             top_list = top_list.filter(id=topid)
@@ -559,10 +561,10 @@ def TopList(request):
     if 'curator' in request.GET.keys():
         try:
             curator = int(request.GET['curator'])
-        except ValidationError:
+        except ValueError:
             curator = 0
         if curator > 0:
-            top_list = top_list.filter(curator=User.objects.filter(id=curator)[0])
+            top_list = top_list.filter(curator=curator)
 
     sort = request.GET.get('sort')
     sortdir = request.GET.get('dir')
@@ -581,7 +583,7 @@ def TopList(request):
     if 'per_page' in request.GET.keys():
         try:
             per_page = int(request.GET['per_page'])
-        except ValidationError:
+        except ValueError:
             per_page = 25
     if per_page not in [10, 25, 100]:
         per_page = 25
@@ -627,7 +629,7 @@ def TopDetail(request, pk=None):
                 comment.user = request.user
                 comment.save()
                 if request.user != topology.curator:
-                    email = request.user.email
+                    email = topology.curator.email
                     subject = 'New comment on your Limonada entry %s_%s' % (topology.lipid.name, topology.version)
                     message = ''.join(
                         ('Dear Mr/Ms %s %s,' % (topology.curator.first_name, topology.curator.last_name),

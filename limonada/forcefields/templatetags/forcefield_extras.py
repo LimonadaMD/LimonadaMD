@@ -19,13 +19,8 @@
 #    You should have received a copy of the GNU General Public License
 #    along with Limonada.  If not, see <http://www.gnu.org/licenses/>.
 
-# standard library
-import operator
-from functools import reduce
-
 # Django
 from django import template
-from django.db.models import Q
 
 # local Django
 from forcefields.models import Forcefield, Software
@@ -38,7 +33,7 @@ def sv_select(val):
     """ This function finds the different versions of a software in order to fill
         dropdown select version on page load.
     """
-    options = list(("", "-----"))
+    options = [("", "-----")]
     if val != "":
         softlist = Software.objects.filter(abbreviation__istartswith=val).order_by('order')
         if softlist:
@@ -59,12 +54,9 @@ def ff_select(software, softversion):
         softlist = Software.objects.filter(abbreviation__istartswith=software).values_list('id', flat=True)
     else:
         softlist = softversion.split(',')
-    options = list(("", "-----"))
+    options = [("", "-----")]
+    softlist = [i for i in softlist if str(i).isdecimal()]
     if softlist:
-        querylist = []
-        for i in softlist:
-            querylist.append(Q(software=Software.objects.filter(id=i)[0]))
-        ff_list = Forcefield.objects.all()
-        ff_list = ff_list.filter(reduce(operator.or_, querylist)).distinct()
+        ff_list = Forcefield.objects.filter(software__in=softlist).distinct()
         options = list((obj.id, obj.name) for obj in ff_list)
     return options

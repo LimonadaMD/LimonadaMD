@@ -33,7 +33,6 @@ from bokeh.embed import components
 
 # Django
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.urls import reverse
 from django.db.models import Q
@@ -100,7 +99,7 @@ def PropList(request):
     if 'per_page' in request.GET.keys():
         try:
             per_page = int(request.GET['per_page'])
-        except ValidationError:
+        except ValueError:
             per_page = 25
     if per_page not in [10, 25, 100]:
         per_page = 25

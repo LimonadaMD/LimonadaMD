@@ -123,7 +123,7 @@ class MemDetailViewTest(MembranesTestCase):
         self.client.login(username='john', password='johnpassword')
         response = self.client.post(reverse('memdetail', args=[self.membranetopol.pk]), {'comment': 'Nice!'})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual([m.to for m in mail.outbox], [['mccartney@thebeatles.com']])
 
     def test_curator_commenting_sends_no_email(self):
         self.client.login(username='paul', password='paulpassword')
