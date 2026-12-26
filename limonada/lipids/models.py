@@ -182,8 +182,8 @@ def file_path(instance, filename):
     filepath 
     """
     ext = os.path.splitext(filename)[1]
-    version = unidecode(instance.version).replace(' ', '_')
-    forcefield = unidecode(instance.forcefield.name).replace(' ', '_')
+    version = unidecode(instance.version).replace(' ', '_').replace('/', '_')
+    forcefield = unidecode(instance.forcefield.name).replace(' ', '_').replace('/', '_')
     # ex.: topologies/Gromacs/Martini/POPC/version/POPC.{itp,gro} (we assume gromacs for now)
     filepath = 'topologies/{0}/{1}/{2}/{3}/{2}{4}'.format(instance.software.all()[0].name, forcefield,
                                                           instance.lipid.name, version, ext)

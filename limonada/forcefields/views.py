@@ -42,7 +42,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 
 # Django apps
-from limonada.functions import FileData, review_notification
+from limonada.functions import FileData, delete_file, review_notification
 from lipids.models import Topology
 from membranes.models import MembraneTopol
 
@@ -203,7 +203,7 @@ def FfUpdate(request, pk=None):
     if Forcefield.objects.filter(pk=pk).exists():
         ff = Forcefield.objects.get(pk=pk)
         software_init = ff.software.all()[0].name
-        dir_init = 'media/forcefields/%s' % (ff.software.all()[0].name)
+        files_init = [f.name for f in (ff.ff_file, ff.mdp_file) if f]
         if ff.curator != request.user:
             return redirect('homepage')
         if request.method == 'POST':
@@ -228,8 +228,10 @@ def FfUpdate(request, pk=None):
                 if mdppath != '' and os.path.isfile('media/' + mdppath):
                     os.remove('media/' + mdppath)
                 if software_init != ff.software.all()[0].name:
-                    if os.path.isdir(dir_init):
-                        shutil.rmtree(dir_init, ignore_errors=True)
+                    # The directory also holds the forcefields of the other curators
+                    for name in files_init:
+                        if name not in (ff.ff_file.name, ff.mdp_file.name):
+                            delete_file('media/' + name)
                 review_notification("update", "forcefields", ff.pk)
                 return HttpResponseRedirect(reverse('fflist'))
         else:

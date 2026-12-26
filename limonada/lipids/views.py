@@ -52,7 +52,7 @@ from django.views.generic import DetailView
 
 # Django apps
 from forcefields.models import Forcefield, Software
-from limonada.functions import FileData, review_notification
+from limonada.functions import FileData, delete_file, review_notification
 from membranes.models import Membrane, MembraneTopol
 
 # local Django
@@ -698,8 +698,7 @@ def TopUpdate(request, pk=None):
         version_init = top.version
         software_init = top.software.all()[0].name
         forcefield_init = top.forcefield
-        dir_init = 'media/topologies/%s/%s/%s/%s' % (top.software.all()[0].name, top.forcefield, top.lipid.name,
-                                                     top.version)
+        files_init = [top.itp_file.name, top.gro_file.name]
         if top.curator != request.user:
             return redirect('homepage')
         if request.method == 'POST':
@@ -736,8 +735,9 @@ def TopUpdate(request, pk=None):
                 if os.path.isfile('media/' + gropath):
                     os.remove('media/' + gropath)
                 if version_init != top.version or software_init != top.software.all()[0].name or forcefield_init != top.forcefield:
-                    if os.path.isdir(dir_init):
-                        shutil.rmtree(dir_init, ignore_errors=True)
+                    for name in files_init:
+                        if name not in (top.itp_file.name, top.gro_file.name):
+                            delete_file('media/' + name)
                 review_notification('update', 'topologies', top.pk)
                 return HttpResponseRedirect(reverse('toplist'))
         else:

@@ -40,6 +40,7 @@ from dal import autocomplete
 
 # Django
 from django.conf import settings
+from django.core.exceptions import SuspiciousOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -289,6 +290,13 @@ def formsetdata(mem_file, ff, mempath):
     return merrors, minfos, data, file_data, rand, fname, extension, mempath, nbmemb
 
 
+def check_tmp_fields(data):
+    """ These hidden fields build the paths that are copied and deleted under media/tmp/. """
+    rand = data.get('rand', '')
+    if (rand and not rand.isdigit()) or '/' in data.get('fname', '') + data.get('extension', ''):
+        raise SuspiciousOperation('Invalid temporary file path')
+
+
 @login_required
 @never_cache
 def MemCreate(request, formset_class, template):
@@ -301,6 +309,7 @@ def MemCreate(request, formset_class, template):
     merrors = []
     minfos = []
     if request.method == 'POST' and 'add' in request.POST:
+        check_tmp_fields(request.POST)
         file_data = {}
         file_data, mempath = FileData(request, 'mem_file', 'mempath', file_data)
         file_data, otherpath = FileData(request, 'other_file', 'otherpath', file_data)
@@ -532,6 +541,7 @@ def MemUpdate(request, pk=None):
         if mt.curator != request.user:
             return redirect('homepage')
         if request.method == 'POST' and 'add' in request.POST:
+            check_tmp_fields(request.POST)
             file_data = {}
             mempath = ''
             file_data, mempath = FileData(request, 'mem_file', 'mempath', file_data)

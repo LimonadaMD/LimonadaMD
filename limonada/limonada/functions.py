@@ -24,6 +24,7 @@ import os
 
 # Django
 from django.conf import settings
+from django.core.exceptions import SuspiciousOperation
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.mail import send_mail
@@ -36,6 +37,9 @@ def FileData(request, key, hiddenkey, filedata):
         as hidden field.
     """
     keypath = request.POST[hiddenkey]
+    # The views delete this file afterwards, so the browser must not choose a path outside tmp/
+    if keypath and (not keypath.startswith('tmp/') or os.path.normpath(keypath) != keypath):
+        raise SuspiciousOperation('Invalid temporary file path')
     if key in request.FILES.keys():
         keyfile = request.FILES[key]
         keypath = os.path.join('tmp/', keyfile.name)

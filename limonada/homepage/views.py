@@ -220,6 +220,8 @@ def RefCreate(request):
 def RefUpdate(request, pk=None):
     if Reference.objects.filter(pk=pk).exists():
         ref = Reference.objects.get(pk=pk)
+        if ref.curator != request.user:
+            return redirect('homepage')
         text = ''
         for author in ref.authorslist_set.all():
             text += '%s %s, ' % (author.author.familly, author.author.given)
@@ -267,6 +269,9 @@ def RefUpdate(request, pk=None):
 class RefDelete(DeleteView):
     model = Reference
     template_name = 'homepage/ref_delete.html'
+
+    def get_queryset(self):
+        return super(RefDelete, self).get_queryset().filter(curator=self.request.user)
 
     def get_success_url(self):
         return reverse('reflist')

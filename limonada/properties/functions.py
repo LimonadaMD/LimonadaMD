@@ -32,7 +32,7 @@ from bokeh.models import ColumnDataSource, HoverTool, Legend
 from bokeh.palettes import Spectral6
 from bokeh.plotting import figure, output_file, show
 from bokeh.transform import factor_cmap
-from bokeh.palettes import Viridis
+from bokeh.palettes import Viridis256
 
 # Django
 from django.conf import settings
@@ -54,13 +54,11 @@ def properties_types():
 
 def bokeh_data(filepath):
 
-    datafile = open(os.path.join(settings.MEDIA_ROOT, filepath)).readlines()
+    datafile = open(os.path.join(settings.MEDIA_ROOT, filepath), errors='replace').readlines()
     dataformat = {}
     data = []
     for line in datafile:
         if re.search('^@', line):
-            if re.search('^@TYPE[ \t]+', line):
-                dataformat['type'] = line.split()[1]
             if re.search('^@[ \t]+title[ \t]+', line):
                 if re.findall(r'\"(.+?)\"', line):
                     dataformat['title'] = re.findall(r'\"(.+?)\"', line)[0]
@@ -98,8 +96,6 @@ def bokeh_data(filepath):
                     for i in range(nb):
                         data[i].append(tempdata[i])
 
-    if 'type' not in dataformat.keys():
-        dataformat['type'] = 'xy'
     if 'title' not in dataformat.keys():
         dataformat['title'] = ''
     if 'x_axis_label' not in dataformat.keys():
@@ -114,6 +110,7 @@ def bokeh_data(filepath):
         plot = figure(title='Line graph', x_axis_label='X-Axis', y_axis_label='Y-Axis', plot_width=400, plot_height=400)
     else:
         test = True
+        colors = [Viridis256[i * 255 // nb] for i in range(nb)]
         legend = []
         for i in range(1,nb):
             j = 's%d' % (i-1)
@@ -132,7 +129,7 @@ def bokeh_data(filepath):
             source = ColumnDataSource(data=dict(histnames=histnames, counts=counts))
             plot = figure(x_range=histnames, plot_height=400, toolbar_location=None, title=dataformat['y_axis_label'])
             plot.vbar(x='histnames', top='counts', width=0.9, source=source, #legend_field="histnames",
-                   line_color='white', fill_color=factor_cmap('histnames', palette=Viridis[nb], factors=histnames))
+                   line_color='white', fill_color=factor_cmap('histnames', palette=colors, factors=histnames))
             plot.xgrid.grid_line_color = None
             plot.y_range.start = 0
             #plot.y_range.end = 9
@@ -144,10 +141,6 @@ def bokeh_data(filepath):
 
         else:
             plot = figure(title=dataformat['title'], x_axis_label=dataformat['x_axis_label'], y_axis_label=dataformat['y_axis_label'], plot_width=600, plot_height=400)
-            if nb <= 2:
-                colors = Viridis[3]
-            else:
-                colors = Viridis[nb]
             plotlist = []
             for i in range(1,nb):
                 plotlist.append(plot.line(data[0], data[i], line_width=2, line_color=colors[i-1]))
