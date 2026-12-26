@@ -62,7 +62,7 @@ def validate_ff_size(value):
 
 
 def ff_path(instance, filename):
-    name = unidecode(instance.name).replace(' ', '_')
+    name = unidecode(instance.name).replace(' ', '_').replace('/', '_')
     filepath = 'forcefields/{0}/{1}.ff.zip'.format(instance.software.all()[0].name, name)
     if os.path.isfile(os.path.join(settings.MEDIA_ROOT, filepath)):
         os.remove(os.path.join(settings.MEDIA_ROOT, filepath))
@@ -78,7 +78,7 @@ def validate_mdp_size(value):
 
 
 def mdp_path(instance, filename):
-    name = unidecode(instance.name).replace(' ', '_')
+    name = unidecode(instance.name).replace(' ', '_').replace('/', '_')
     filepath = 'forcefields/{0}/{1}.par.zip'.format(instance.software.all()[0].name, name)
     if os.path.isfile(os.path.join(settings.MEDIA_ROOT, filepath)):
         os.remove(os.path.join(settings.MEDIA_ROOT, filepath))

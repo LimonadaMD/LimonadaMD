@@ -229,6 +229,9 @@ class PropDelete(DeleteView):
     model = LI_Property
     template_name = 'properties/prop_delete.html'
 
+    def get_queryset(self):
+        return super(PropDelete, self).get_queryset().filter(curator=self.request.user)
+
     def get_success_url(self):
         return reverse('memlist')
 
