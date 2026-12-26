@@ -134,6 +134,7 @@ class MembraneTopol(models.Model):
             super(MembraneTopol, self).save(*args, **kwargs)
             self.mem_file = saved_mem_file
             self.other_file = saved_other_file
+            kwargs.pop('force_insert', None)  # the row exists now
         super(MembraneTopol, self).save(*args, **kwargs)
 
 

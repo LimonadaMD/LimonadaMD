@@ -67,19 +67,14 @@ class OtherUsersDataTest(TestCase):
         self.gromacs = Software.objects.create(name='Gromacs', abbreviation='GR51')
         self.charmm = Software.objects.create(name='Charmm', abbreviation='CH42')
         self.ff = self.create_ff('johnff', self.john)
-        self.membrane = MembraneTopol(
+        self.membrane = MembraneTopol.objects.create(
             name='DPPC', software=self.gromacs, forcefield=self.ff, temperature=310, equilibration=100,
             curator=self.john, compo_file=SimpleUploadedFile('c.txt', b'POPC 128\n'))
-        self.membrane.save()
         self.prop = LI_Property.objects.create(
             prop='APL', membranetopol=self.membrane, index=1, curator=self.john, search_name='LIM1_APL-1',
             data_file=SimpleUploadedFile('d.xvg', b'0 1\n1 2\n'))
         self.ref = Reference.objects.create(refid='Klauda2010b', title='T', curator=self.john, year=2010)
         self.client.force_login(self.paul)
-
-    def assertRefused(self, response):
-        # The error pages of the site answer 405 to a POST, whatever the original error
-        self.assertIn(response.status_code, (400, 404, 405))
 
     def create_ff(self, name, curator):
         ff = Forcefield.objects.create(name=name, curator=curator)
@@ -94,7 +89,7 @@ class OtherUsersDataTest(TestCase):
         for path in [victim, 'tmp/../' + victim, self.prop.data_file.path]:
             response = self.client.post(reverse('propcreate'), {
                 'prop': 'APL', 'membranetopol': self.membrane.pk, 'xvgpath': path})
-            self.assertRefused(response)
+            self.assertEqual(response.status_code, 400)
             self.assertTrue(os.path.isfile(self.prop.data_file.path))
 
     def test_hidden_path_inside_tmp_is_accepted(self):
@@ -112,11 +107,11 @@ class OtherUsersDataTest(TestCase):
             for fields in [{'rand': '..'}, {'rand': '1', 'fname': '../a'}, {'rand': '1', 'extension': '/../a'}]:
                 data = {'add': '1', 'mempath': '', 'otherpath': '', 'forcefield': self.ff.pk}
                 data.update(fields)
-                self.assertRefused(self.client.post(url, data))
+                self.assertEqual(self.client.post(url, data).status_code, 400)
 
     def test_only_the_curator_deletes_a_property(self):
         url = reverse('propdelete', args=[self.prop.pk])
-        self.assertRefused(self.client.post(url))
+        self.assertEqual(self.client.post(url).status_code, 404)
         self.assertTrue(LI_Property.objects.exists())
         self.client.force_login(self.john)
         self.assertEqual(self.client.post(url).status_code, 302)
@@ -126,7 +121,7 @@ class OtherUsersDataTest(TestCase):
         data = {'authors': 'Klauda Jeffery', 'refid': 'Klauda2010b', 'title': 'New', 'journal': 'J', 'year': '2010'}
         update, delete = [reverse(name, args=[self.ref.pk]) for name in ('refupdate', 'refdelete')]
         self.client.post(update, data)
-        self.assertRefused(self.client.post(delete))
+        self.assertEqual(self.client.post(delete).status_code, 404)
         self.ref.refresh_from_db()
         self.assertEqual(self.ref.title, 'T')
         self.client.force_login(self.john)

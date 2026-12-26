@@ -37,7 +37,7 @@ from django.core.mail import send_mail
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.urls import reverse
 from django.db.models import Q
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 
@@ -149,7 +149,8 @@ def FfDetail(request, pk=None):
                 comment.save()
                 if request.user != forcefield.curator:
                     email = request.user.email
-                    subject = 'New comment on your Limonada entry %s_%s' % (forcefield.software.name, forcefield.name)
+                    subject = 'New comment on your Limonada entry %s_%s' % (forcefield.software.all()[0].name,
+                                                                               forcefield.name)
                     message = ''.join(
                         ('Dear Mr/Ms %s %s,' % (forcefield.curator.first_name, forcefield.curator.last_name),
                          '\n\n%s %s has published ' % (comment.user.first_name, comment.user.last_name),
@@ -162,6 +163,7 @@ def FfDetail(request, pk=None):
         comments = FfComment.objects.filter(forcefield=forcefield)
         return render(request, 'forcefields/ff_detail.html',
                       {'forcefield': forcefield, 'comments': comments, 'form': form, 'forcefields': True})
+    raise Http404
 
 
 @login_required
@@ -244,6 +246,7 @@ def FfUpdate(request, pk=None):
             form = ForcefieldForm(instance=ff)
         return render(request, 'forcefields/ff_form.html',
                       {'form': form, 'forcefields': True, 'ffpath': ffpath, 'mdppath': mdppath})
+    raise Http404
 
 
 @login_required
@@ -268,7 +271,7 @@ def FfDelete(request, pk=None):
                 for obj in mt:
                     m = obj.membrane
                     obj.delete()
-                    if not MembraneTopol.objects.filter(membrane=m).count():
+                    if m and not MembraneTopol.objects.filter(membrane=m).count():
                         m.delete()
                 for obj in top:
                     obj.delete()
@@ -279,6 +282,7 @@ def FfDelete(request, pk=None):
                           {'forcefields': True, 'ff': ff, 'nbtop': len(top), 'nbmem': len(mt)})
         return render(request, 'forcefields/ff_notdelete.html',
                       {'forcefields': True, 'ff': ff, 'nbtop': len(top), 'nbmem': len(mt)})
+    raise Http404
 
 
 class SoftwareAutocomplete(autocomplete.Select2QuerySetView):

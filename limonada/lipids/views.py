@@ -44,7 +44,7 @@ from django.urls import reverse
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.functions import Substr
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.utils.text import slugify
 from django.views.decorators.cache import never_cache
@@ -468,7 +468,7 @@ def LipDelete(request, slug=None):
                 for obj in mt:
                     m = obj.membrane
                     obj.delete()
-                    if not MembraneTopol.objects.filter(membrane=m).count():
+                    if m and not MembraneTopol.objects.filter(membrane=m).count():
                         m.delete()
                 for obj in top:
                     obj.delete()
@@ -477,6 +477,7 @@ def LipDelete(request, slug=None):
                           {'lipids': True, 'lip': lip, 'nbtop': len(top), 'nbmem': len(mt)})
         return render(request, 'lipids/lip_notdelete.html',
                       {'lipids': True, 'lip': lip, 'nbtop': len(top), 'nbmem': len(mt)})
+    raise Http404
 
 
 class LipAutocomplete(autocomplete.Select2QuerySetView):
@@ -640,6 +641,7 @@ def TopDetail(request, pk=None):
         comments = TopComment.objects.filter(topology=topology)
         return render(request, 'lipids/top_detail.html',
                       {'topology': topology, 'comments': comments, 'form': form, 'cgbonds': bonds, 'topologies': True})
+    raise Http404
 
 
 @login_required
@@ -770,13 +772,14 @@ def TopDelete(request, pk=None):
                 for obj in mt:
                     m = obj.membrane
                     obj.delete()
-                    if not MembraneTopol.objects.filter(membrane=m).count():
+                    if m and not MembraneTopol.objects.filter(membrane=m).count():
                         m.delete()
                 for obj in comments:
                     obj.delete()
                 return HttpResponseRedirect(reverse('toplist'))
             return render(request, 'lipids/top_delete.html', {'topologies': True, 'top': top, 'nbmem': len(mt)})
         return render(request, 'lipids/top_notdelete.html', {'topologies': True, 'top': top, 'nbmem': len(mt)})
+    raise Http404
 
 
 class TopAutocomplete(autocomplete.Select2QuerySetView):

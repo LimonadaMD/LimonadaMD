@@ -4,6 +4,8 @@ LIpid Membranes Open Network And DAtabase
 
 __Installation__
 
+Limonada runs with Python 3.8 (fatslim does not install with Python 3.10).
+
 1. git clone https://github.com/LimonadaMD/LimonadaMD.git
 2. pip install -r requirements/dev.txt
 3. apt-get install sqlite3 openbabel

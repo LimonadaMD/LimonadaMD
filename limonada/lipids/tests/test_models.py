@@ -37,7 +37,7 @@ from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.core.files.images import ImageFile
 from django.db import IntegrityError
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.utils import timezone
 from django.utils.formats import localize
 
@@ -46,21 +46,17 @@ from forcefields.models import Forcefield, Software
 from homepage.models import Reference
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from lipids.models import Lipid, TopologyResidue, Topology, TopComment
 
 
 MEDIA_INIT = settings.MEDIA_ROOT
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
-MEDIA_TMP = os.path.join(MEDIA_ROOT, 'tmp')
-MEDIA_LIPIDS = os.path.join(MEDIA_ROOT, 'lipids')
-MEDIA_TOPOLOGIES = os.path.join(MEDIA_ROOT, 'topologies')
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT) # Tests are run in a temporary media directory
-class LipidModelTest(TestCase):
+class LipidModelTest(MediaRootTestCase):
 
     def _create_image(self, ext, size):
-        with tempfile.NamedTemporaryFile(suffix='.%s' % ext.lower(), delete=False, dir=MEDIA_ROOT) as f:
+        with tempfile.NamedTemporaryFile(suffix='.%s' % ext.lower(), delete=False, dir=settings.MEDIA_ROOT) as f:
             image = Image.new('RGB', (size, size), 'white')
             if ext == 'JPG':
                 image.save(f, 'JPEG')
@@ -71,22 +67,11 @@ class LipidModelTest(TestCase):
         return open(f.name, mode='rb')
 
     @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True) # The temporary media directory is created before running tests
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT) # The temporary media directory is deleted at the end of the tests 
-        super().tearDownClass()
-
-    @classmethod
     def setUpTestData(cls):
         # Set up non-modified objects used by all test methods
-        os.makedirs(MEDIA_TMP, exist_ok=True)
-        os.makedirs(MEDIA_LIPIDS, exist_ok=True)
+        os.makedirs(os.path.join(settings.MEDIA_ROOT, 'lipids'), exist_ok=True)
         # Some files needs to be copied from the original media dircetory to the temporary one
-        shutil.copy(os.path.join(MEDIA_INIT, 'residuetypes.dat'),os.path.join(MEDIA_ROOT, 'residuetypes.dat'))
+        shutil.copy(os.path.join(MEDIA_INIT, 'residuetypes.dat'),os.path.join(settings.MEDIA_ROOT, 'residuetypes.dat'))
         # Required database entries are created before running tests
         User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
 
@@ -272,16 +257,16 @@ class LipidModelTest(TestCase):
     def test_img_upload_to(self):
         name = '%s%s' % (self.lipid.lmid, os.path.splitext(self.lipid.img.name)[1])
         self.lipid.full_clean()
-        self.assertTrue(os.path.exists(os.path.join(MEDIA_LIPIDS, name)), 
+        self.assertTrue(os.path.exists(os.path.join(settings.MEDIA_ROOT, 'lipids', name)), 
             "The lipid picture is not uploaded at the correct location.")
 
     def test_remove_img_if_exist_at_upload_to(self):
         self.image2 = self._create_image('JPG', 200)
         name = '%s%s' % (self.lipid.lmid, os.path.splitext(self.image2.name)[1])
-        shutil.copy(self.image2.name, os.path.join(MEDIA_LIPIDS, name))
+        shutil.copy(self.image2.name, os.path.join(settings.MEDIA_ROOT, 'lipids', name))
         self.lipid.full_clean()
         self.lipid.save()
-        self.assertFalse(os.path.exists(os.path.join(MEDIA_LIPIDS, name)),
+        self.assertFalse(os.path.exists(os.path.join(settings.MEDIA_ROOT, 'lipids', name)),
             "The preexisting lipid picture has not been deleted.")
 
     def test_has_date(self):
@@ -336,11 +321,10 @@ class TopologyResidueModelTest(TestCase):
         self.assertEquals(expected_object_name, str(self.topologyresidue))
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT) # Tests are run in a temporary media directory
-class TopologyModelTest(TestCase):
+class TopologyModelTest(MediaRootTestCase):
 
     def _create_file(self, ext, nblines):
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.%s' % ext.lower(), delete=False, dir=MEDIA_ROOT) as f:
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.%s' % ext.lower(), delete=False, dir=settings.MEDIA_ROOT) as f:
             for i in range(nblines):
                 f.write("%s\n" % ("x" * 100))
             #print(os.path.getsize(f.name))
@@ -348,20 +332,9 @@ class TopologyModelTest(TestCase):
         return open(f.name, mode='r')
 
     @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True) # The temporary media directory is created before running tests
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT) # The temporary media directory is deleted at the end of the tests 
-        super().tearDownClass()
-
-    @classmethod
     def setUpTestData(cls):
         # Set up non-modified objects used by all test methods
-        os.makedirs(MEDIA_TMP, exist_ok=True)
-        os.makedirs(MEDIA_TOPOLOGIES, exist_ok=True)
+        os.makedirs(os.path.join(settings.MEDIA_ROOT, 'topologies'), exist_ok=True)
         # Required database entries are created before running tests
         User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
         Software.objects.create(name='Gromacs')
@@ -433,21 +406,21 @@ class TopologyModelTest(TestCase):
         # ex.: topologies/Gromacs/Martini/POPC/version/POPC.itp
         path = '{0}/{1}/{2}/{3}/{2}{4}'.format(self.topology.software.all()[0].name, forcefield,
             self.topology.lipid.name, version, ext)
-        self.assertTrue(os.path.exists(os.path.join(MEDIA_TOPOLOGIES, path)), 
+        self.assertTrue(os.path.exists(os.path.join(settings.MEDIA_ROOT, 'topologies', path)), 
             "The topology file has not been uploaded at the correct location.")
 
     def test_remove_topology_file_if_exist_at_upload_to(self):
         path = 'Gromacs/martini_2.0/POPC/Wassenaar2015'
         name = 'POPC.itp'
-        os.makedirs(os.path.join(MEDIA_TOPOLOGIES, path), exist_ok=True)
+        os.makedirs(os.path.join(settings.MEDIA_ROOT, 'topologies', path), exist_ok=True)
         self.topology2_file = self._create_file('ITP', 10)
-        shutil.copy(self.topology2_file.name, os.path.join(MEDIA_TOPOLOGIES, os.path.join(path, name)))
-        ct1 = os.path.getctime(os.path.join(MEDIA_TOPOLOGIES, os.path.join(path, name)))
+        shutil.copy(self.topology2_file.name, os.path.join(settings.MEDIA_ROOT, 'topologies', os.path.join(path, name)))
+        ct1 = os.path.getctime(os.path.join(settings.MEDIA_ROOT, 'topologies', os.path.join(path, name)))
         self.topology.full_clean()
         self.topology.save()
         self.topology.software.add(Software.objects.get(id=1))
         self.topology.save()
-        ct2 = os.path.getctime(os.path.join(MEDIA_TOPOLOGIES, os.path.join(path, name)))
+        ct2 = os.path.getctime(os.path.join(settings.MEDIA_ROOT, 'topologies', os.path.join(path, name)))
         self.assertNotEquals(ct1, ct2)
 
     def test_has_date(self):

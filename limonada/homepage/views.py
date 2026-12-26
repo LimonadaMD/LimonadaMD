@@ -37,7 +37,7 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.views.generic import DeleteView
 
@@ -300,10 +300,10 @@ def mail(request):
     obj = ''
     objtype = ''
     objnames = {'lipid': 'lipid', 'topid': 'topology', 'ffid': 'forcefield', 'memid': 'membrane',
-                'liproperty': 'propid', 'refid': 'reference'}
+                'propid': 'property', 'refid': 'reference'}
     for param in ['lipid', 'topid', 'ffid', 'memid', 'propid', 'refid']:
         if param in request.GET.keys():
-            if request.GET[param] != '':
+            if request.GET[param].isdecimal():
                 objtype = objnames[param]
                 i = request.GET[param]
                 if param == 'lipid':
@@ -340,21 +340,19 @@ def mail(request):
                         name = obj.values_list('refid', flat=True)[0]
                         url = '#'
 
-    subject = ''
-    comment = ''
-    curator = ''
-    if name != '':
-        curatorid = obj.values_list('curator', flat=True)[0]
-        firstname = User.objects.filter(id=curatorid).values_list('first_name', flat=True)[0]
-        lastname = User.objects.filter(id=curatorid).values_list('last_name', flat=True)[0]
-        curator = '%s %s' % (firstname, lastname)
-        email = User.objects.filter(id=curatorid).values_list('email', flat=True)[0]
-        subject = 'Request concerning a Limonada entry'
-        curation = '\nIf it is more convenient, the curation can also be changed.'
-        comment = ''.join(('Dear Mr/Ms %s,\n\n%s %s ' % (curator, request.user.first_name, request.user.last_name),
-                           'is making the following comment on the %s entry (%s) for which ' % (objtype, name),
-                           'you are the current curator.\n\n\nCould you please address these comments and/or reply ',
-                           'him/her at %s?\n%s\n\nSincerely,\nThe Limonada Team' % (email, curation)))
+    if not obj:
+        raise Http404
+    curatorid = obj.values_list('curator', flat=True)[0]
+    firstname = User.objects.filter(id=curatorid).values_list('first_name', flat=True)[0]
+    lastname = User.objects.filter(id=curatorid).values_list('last_name', flat=True)[0]
+    curator = '%s %s' % (firstname, lastname)
+    email = User.objects.filter(id=curatorid).values_list('email', flat=True)[0]
+    subject = 'Request concerning a Limonada entry'
+    curation = '\nIf it is more convenient, the curation can also be changed.'
+    comment = ''.join(('Dear Mr/Ms %s,\n\n%s %s ' % (curator, request.user.first_name, request.user.last_name),
+                       'is making the following comment on the %s entry (%s) for which ' % (objtype, name),
+                       'you are the current curator.\n\n\nCould you please address these comments and/or reply ',
+                       'him/her at %s?\n%s\n\nSincerely,\nThe Limonada Team' % (email, curation)))
     form = MailForm({'subject': subject, 'comment': comment})
 
     data = {}

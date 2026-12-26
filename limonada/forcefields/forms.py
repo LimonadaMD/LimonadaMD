@@ -75,11 +75,12 @@ class ForcefieldForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super(ForcefieldForm, self).clean()
         name = cleaned_data.get('name')
-        soft = cleaned_data.get('software')[0]
+        software = cleaned_data.get('software')
+        soft = software[0] if software else None
         ff_file = cleaned_data.get('ff_file')
         mdp_file = cleaned_data.get('mdp_file')
 
-        if soft.name == "Namd":
+        if soft and soft.name == "Namd":
             self.add_error('software', mark_safe(
                 'Forcefields cannot be added for %s.' % (soft.name)))
 

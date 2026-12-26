@@ -20,15 +20,12 @@
 #    along with Limonada.  If not, see <http://www.gnu.org/licenses/>.
 
 # standard library
-import os
-import shutil
-import tempfile
 from unittest.mock import patch
 
 # Django
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 # Django apps
 from forcefields.models import Forcefield, Software
@@ -36,13 +33,11 @@ from homepage.models import Reference
 from lipids.models import Lipid, Topology
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from membranes.forms import (CompositionAdminForm, CompositionForm, MemCommentAdminForm, MemCommentForm,
                              MembraneAdminForm, MembraneForm, MembraneTopolAdminForm, MembraneTopolForm,
                              SelectMembraneForm, TopolCompositionAdminForm)
 from membranes.models import Membrane, MembraneDoi, MembraneTag
-
-
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
 
 
 class SelectMembraneFormTest(TestCase):
@@ -53,18 +48,7 @@ class SelectMembraneFormTest(TestCase):
         self.assertTrue(form.is_valid())
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class CompositionFormTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class CompositionFormTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -91,18 +75,7 @@ class CompositionFormTest(TestCase):
             self.assertIn(field, form.errors)
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class MembraneTopolFormTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class MembraneTopolFormTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):

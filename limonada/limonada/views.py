@@ -26,9 +26,8 @@ from django.template import RequestContext
 from django.views.generic.base import TemplateView
 
 
-class page_not_found_view(TemplateView):
-    template_name = '404.html'
-    status_code = 404
+def page_not_found_view(request, exception):
+    return render(request, '404.html', status=404)
 
 
 def error_view(request):
@@ -41,11 +40,9 @@ class get_error(TemplateView):
     status_code = 502
 
 
-class permission_denied_view(TemplateView):
-    template_name = '403.html'
-    status_code = 403
+def permission_denied_view(request, exception):
+    return render(request, '403.html', status=403)
 
 
-class bad_request_view(TemplateView):
-    template_name = '400.html'
-    status_code = 400
+def bad_request_view(request, exception):
+    return render(request, '400.html', status=400)

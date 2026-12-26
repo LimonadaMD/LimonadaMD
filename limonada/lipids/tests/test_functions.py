@@ -27,16 +27,15 @@ import tempfile
 # Django
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import SimpleTestCase, TestCase
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from lipids.functions import (Atom, amberrun, atnames, cd, charmmrun, findcgbonds, findresname, get_residues,
                               gmxrun, residuetypes)
 
 
 MEDIA_INIT = settings.MEDIA_ROOT
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
-MEDIA_TMP = os.path.join(MEDIA_ROOT, 'tmp')
 
 
 # A minimal, well-formed .gro line: resid(5) resname(5) atomname(5) atomid(5) then 3 coordinates.
@@ -95,19 +94,12 @@ class CdTest(SimpleTestCase):
             shutil.rmtree(tmpdir)
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class ResiduetypesTest(TestCase):
+class ResiduetypesTest(MediaRootTestCase):
 
     @classmethod
     def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        shutil.copy(os.path.join(MEDIA_INIT, 'residuetypes.dat'), os.path.join(MEDIA_ROOT, 'residuetypes.dat'))
         super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT)
-        super().tearDownClass()
+        shutil.copy(os.path.join(MEDIA_INIT, 'residuetypes.dat'), os.path.join(settings.MEDIA_ROOT, 'residuetypes.dat'))
 
     def test_returns_dict_of_residue_types(self):
         residues = residuetypes()
@@ -115,19 +107,8 @@ class ResiduetypesTest(TestCase):
         self.assertEqual(residues.get('ARGN'), 'Protein')
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class RunNotInstalledTest(TestCase):
+class RunNotInstalledTest(MediaRootTestCase):
     'gmxrun/charmmrun/amberrun each short-circuit to (False, rand) when the MD software is not installed.'
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_TMP, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT)
-        super().tearDownClass()
 
     def test_gmxrun_not_installed(self):
         itp_file = SimpleUploadedFile('popc.itp', b'; topology\n')
@@ -191,18 +172,7 @@ class FindcgbondsTest(TestCase):
         self.assertEqual(bonds, [])
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class AtnamesTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_TMP, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT)
-        super().tearDownClass()
+class AtnamesTest(MediaRootTestCase):
 
     def test_gro_atom_names(self):
         gro_file = SimpleUploadedFile('popc.gro', GRO_CONTENT.encode())
@@ -217,18 +187,7 @@ class AtnamesTest(TestCase):
         self.assertEqual(atnames(gro_file), [])
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class FindresnameTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_TMP, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT)
-        super().tearDownClass()
+class FindresnameTest(MediaRootTestCase):
 
     def test_charmm_resi_is_found(self):
         str_file = SimpleUploadedFile('popc.str', b'* comment\nRESI POPC   0.00\n')
@@ -239,18 +198,7 @@ class FindresnameTest(TestCase):
         self.assertEqual(findresname(str_file, 'Gromacs'), '')
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class GetResiduesTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_TMP, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT)
-        super().tearDownClass()
+class GetResiduesTest(MediaRootTestCase):
 
     def test_gro_residues_are_found(self):
         gro_file = SimpleUploadedFile('popc.gro', GRO_CONTENT.encode())
@@ -260,12 +208,6 @@ class GetResiduesTest(TestCase):
         gro_file = SimpleUploadedFile('empty.gro', b'title\n0\n')
         self.assertEqual(get_residues(gro_file), [])
 
-    def test_pdb_structure_raises_known_bug(self):
-        """get_residues() has a pre-existing bug: its .pdb branch checks the undefined name
-        `extension` instead of `ext`, so any .pdb upload raises NameError instead of being parsed.
-        This test documents the current (buggy) behaviour; once lipids/functions.py is fixed to
-        use `ext`, this test should be replaced with a real assertion on the parsed residue list.
-        """
+    def test_pdb_residues_are_found(self):
         pdb_file = SimpleUploadedFile('popc.pdb', PDB_CONTENT.encode())
-        with self.assertRaises(NameError):
-            get_residues(pdb_file)
+        self.assertEqual(get_residues(pdb_file), ['POPC'])

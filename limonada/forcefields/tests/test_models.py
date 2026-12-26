@@ -19,23 +19,16 @@
 #    You should have received a copy of the GNU General Public License
 #    along with Limonada.  If not, see <http://www.gnu.org/licenses/>.
 
-# standard library
-import os
-import shutil
-import tempfile
-
 # Django
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from forcefields.models import FfComment, Forcefield, Software, ff_path, mdp_path, validate_ff_size, \
     validate_file_extension, validate_mdp_size
-
-
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
 
 
 class ValidatorsTest(TestCase):
@@ -64,18 +57,7 @@ class ValidatorsTest(TestCase):
             validate_mdp_size(SimpleUploadedFile('mdp.zip', b'x' * (209715 + 1)))
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class PathHelpersTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class PathHelpersTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -94,18 +76,7 @@ class PathHelpersTest(TestCase):
         self.assertEqual(mdp_path(self.forcefield, 'anything.zip'), 'forcefields/Gromacs/martini_2.0.par.zip')
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class ForcefieldModelTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class ForcefieldModelTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -144,18 +115,7 @@ class SoftwareModelTest(TestCase):
         self.assertEqual(str(software), 'Gromacs 2020.1')
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class FfCommentModelTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class FfCommentModelTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -167,17 +127,9 @@ class FfCommentModelTest(TestCase):
         self.forcefield.save()
         self.forcefield.software.add(self.software)
 
-    def test_object_name_embeds_none_instead_of_the_software_name(self):
-        """FfComment.__str__() reads `self.forcefield.software.name`, but Forcefield.software is a
-        ManyToManyField, so `forcefield.software` is a related manager rather than a single Software
-        instance. It happens not to crash: Django's manager base class has its own unrelated `.name`
-        attribute (used internally for custom-manager naming), which is None here since `software` was never
-        assigned as a named manager. The visible symptom is "None" silently appearing where the software name
-        should be. FfDetail() hits the identical bug when building the comment-notification email subject for
-        a non-curator.
-        """
+    def test_object_name(self):
         comment = FfComment.objects.create(forcefield=self.forcefield, comment='Nice!', user=self.user)
-        self.assertIn(' None martini 2.0 ', str(comment))
+        self.assertIn(' Gromacs martini 2.0 ', str(comment))
 
     def test_forcefield_on_delete_cascade(self):
         FfComment.objects.create(forcefield=self.forcefield, comment='Nice!', user=self.user)

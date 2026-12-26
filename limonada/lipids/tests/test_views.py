@@ -29,7 +29,7 @@ import tempfile
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 # Django apps
@@ -37,31 +37,17 @@ from forcefields.models import Forcefield, Software
 from homepage.models import Reference
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from lipids.models import Lipid, Topology, TopComment
 from lipids.views import li_index, lm_class, molsize
 
-
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
 
 # A minimal, well-formed .gro file (needed wherever a Topology's gro_file/itp_file get rendered/parsed).
 GRO_CONTENT = 'title\n1\n{:>5}{:<5}{:>5}{:>5}{:8.3f}{:8.3f}{:8.3f}\n box\n'.format(1, 'POPC', 'PO4', 1, 0.0, 0.0, 0.0)
 
 
-class MediaRootTestCase(TestCase):
+class LipidsTestCase(MediaRootTestCase):
     'Base class for tests that need a Topology with real itp_file/gro_file, isolated from the real media dir.'
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        cls._media_root_override = override_settings(MEDIA_ROOT=MEDIA_ROOT)
-        cls._media_root_override.enable()
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._media_root_override.disable()
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
 
     @classmethod
     def _create_topology(cls, forcefield, lipid, curator, software, version='Wassenaar2015'):
@@ -171,7 +157,7 @@ class GetSoftVersionListViewTest(TestCase):
         self.assertEqual(simplejson.loads(response.content), [])
 
 
-class GetFfListViewTest(MediaRootTestCase):
+class GetFfListViewTest(LipidsTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -381,7 +367,7 @@ class LipAutocompleteViewTest(TestCase):
         self.assertEqual(data['results'][0]['id'], str(self.popc.id))
 
 
-class TopListViewTest(MediaRootTestCase):
+class TopListViewTest(LipidsTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -409,7 +395,7 @@ class TopListViewTest(MediaRootTestCase):
         self.assertEqual(list(response.context['page_objects'].object_list), [self.topology])
 
 
-class TopDetailViewTest(MediaRootTestCase):
+class TopDetailViewTest(LipidsTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -429,13 +415,11 @@ class TopDetailViewTest(MediaRootTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(list(response.context['comments']), [])
 
-    def test_unknown_pk_raises_because_the_view_returns_no_response(self):
-        """TopDetail() has no `else` branch: for an unknown pk it implicitly returns None. The @never_cache
-        decorator tries to patch headers on that None before Django's own "must return HttpResponse" check
-        ever runs, so the concrete symptom is an AttributeError. This documents that existing gap.
-        """
-        with self.assertRaises(AttributeError):
-            self.client.get(reverse('topdetail', args=[9999]))
+    def test_unknown_entries_are_not_found(self):
+        self.client.login(username='john', password='johnpassword')
+        for name in ('topdetail', 'topdelete', 'ffdetail', 'ffupdate', 'ffdelete', 'memdetail', 'memdelete'):
+            self.assertEqual(self.client.get(reverse(name, args=[9999])).status_code, 404, name)
+        self.assertEqual(self.client.get(reverse('lipdelete', args=['unknown'])).status_code, 404)
 
     def test_authenticated_user_can_comment_and_curator_is_notified(self):
         self.client.login(username='john', password='johnpassword')
@@ -450,7 +434,7 @@ class TopDetailViewTest(MediaRootTestCase):
         self.assertEqual(len(mail.outbox), 0)
 
 
-class TopCreateUpdateDeletePermissionTest(MediaRootTestCase):
+class TopCreateUpdateDeletePermissionTest(LipidsTestCase):
     """The file-upload-heavy create/update flows also run external MD software wrappers (mocked separately
     in test_forms.py), so only URL-reachability, auth and ownership behaviour are exercised here.
     """
@@ -501,7 +485,7 @@ class TopCreateUpdateDeletePermissionTest(MediaRootTestCase):
         self.assertFalse(Topology.objects.filter(pk=self.topology.pk).exists())
 
 
-class TopAutocompleteViewTest(MediaRootTestCase):
+class TopAutocompleteViewTest(LipidsTestCase):
 
     @classmethod
     def setUpTestData(cls):

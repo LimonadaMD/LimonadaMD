@@ -52,8 +52,8 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.urls import reverse
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import HttpResponse, HttpResponseRedirect
-from django.shortcuts import redirect, render
+from django.http import Http404, HttpResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 
 # Django apps
@@ -836,6 +836,7 @@ def MemDetail(request, pk=None):
                       {'membranetopol': membrane, 'comments': comments, 'form': form, 'mem_file': mem_file,
                        'other_file': other_file, 'other_filelist': other_filelist, 'rep': representation,
                        'nblip': nblip, 'prop': prop, 'membranes': True})
+    raise Http404
 
 
 @login_required
@@ -848,12 +849,13 @@ def MemDelete(request, pk=None):
         if request.method == 'POST':
             m = mt.membrane
             mt.delete()
-            if not MembraneTopol.objects.filter(membrane=m).count():
+            if m and not MembraneTopol.objects.filter(membrane=m).count():
                 m.delete()
             for obj in comments:
                 obj.delete()
             return HttpResponseRedirect(reverse('memlist'))
         return render(request, 'membranes/mem_delete.html', {'membranes': True, 'mt': mt})
+    raise Http404
 
 
 class MembraneTopolAutocomplete(autocomplete.Select2QuerySetView):
@@ -903,205 +905,203 @@ def GetLipTops(request):
 
 
 def GetFiles(request):
-    image_data = ''
-    if 'memid' in request.GET.keys():
-        memid = request.GET['memid']
-        if memid != '':
-            if MembraneTopol.objects.filter(id=memid).exists():
-                mem = MembraneTopol.objects.get(id=memid)
-                memname = unidecode(mem.name).replace(' ', '_')
+    memid = request.GET.get('memid', '')
+    if not memid.isdecimal():
+        raise Http404
+    mem = get_object_or_404(MembraneTopol, id=memid)
+    memname = unidecode(mem.name).replace(' ', '_')
 
-                mediadir = settings.MEDIA_ROOT
-                rand = str(random.randrange(1000))
-                while os.path.isdir(os.path.join(mediadir, 'tmp', rand)):
-                    rand = str(random.randrange(1000))
-                dirname = os.path.join(mediadir, 'tmp', rand, memname)
-                os.makedirs(dirname)
-                topdir = os.path.join(dirname, 'toppar')
-                os.makedirs(topdir)
+    mediadir = settings.MEDIA_ROOT
+    rand = str(random.randrange(1000))
+    while os.path.isdir(os.path.join(mediadir, 'tmp', rand)):
+        rand = str(random.randrange(1000))
+    dirname = os.path.join(mediadir, 'tmp', rand, memname)
+    os.makedirs(dirname)
+    topdir = os.path.join(dirname, 'toppar')
+    os.makedirs(topdir)
 
-                ffzip = zipfile.ZipFile(mem.forcefield.ff_file.url[1:])
-                ffdir = ffzip.namelist()[0]
-                ffzip.extractall(dirname)
+    ffzip = zipfile.ZipFile(mem.forcefield.ff_file.url[1:])
+    ffdir = ffzip.namelist()[0]
+    ffzip.extractall(dirname)
 
-                if mem.forcefield.mdp_file:
-                    mdpzip = zipfile.ZipFile(mem.forcefield.mdp_file.url[1:])
-                    mdpzip.extractall(dirname)
+    if mem.forcefield.mdp_file:
+        mdpzip = zipfile.ZipFile(mem.forcefield.mdp_file.url[1:])
+        mdpzip.extractall(dirname)
 
-                if mem.other_file:
-                    otherzip = zipfile.ZipFile(mem.other_file.url[1:])
-                    otherzip.extractall(dirname)
+    if mem.other_file:
+        otherzip = zipfile.ZipFile(mem.other_file.url[1:])
+        otherzip.extractall(dirname)
 
-                soft = mem.forcefield.software.all()[0].name
-                if soft == "Gromacs":
-                    topfile = open(os.path.join(dirname, 'topol.top'), 'w')
-                    topfile.write('\n; Include forcefield parameters\n')
-                    topfile.write('#include "%sforcefield.itp"\n\n' % ffdir)
-                else:
-                    topfile = open(os.path.join(dirname, 'topol.txt'), 'w')
+    soft = mem.forcefield.software.all()[0].name
+    if soft == "Gromacs":
+        topfile = open(os.path.join(dirname, 'topol.top'), 'w')
+        topfile.write('\n; Include forcefield parameters\n')
+        topfile.write('#include "%sforcefield.itp"\n\n' % ffdir)
+    else:
+        topfile = open(os.path.join(dirname, 'topol.txt'), 'w')
 
-                memresidues = []
-                othermol = {}
-                residues = []
-                if mem.mem_file:
-                    shutil.copy(mem.mem_file.url[1:], dirname)
-                    memresidues, lipresidues, othermol, residues, headers = membrane_residues(mem.mem_file.name, mem.forcefield)
-                    extension = os.path.splitext(mem.mem_file.name)[1]
-                else:
-                    grodir = os.path.join(dirname, 'lipids')
-                    os.makedirs(grodir)
+    memresidues = []
+    othermol = {}
+    residues = []
+    if mem.mem_file:
+        shutil.copy(mem.mem_file.url[1:], dirname)
+        memresidues, lipresidues, othermol, residues, headers = membrane_residues(mem.mem_file.name, mem.forcefield)
+        extension = os.path.splitext(mem.mem_file.name)[1]
+    else:
+        grodir = os.path.join(dirname, 'lipids')
+        os.makedirs(grodir)
 
-                if soft == "Gromacs":
-                    for moltype in ['Protein', 'DNA', 'RNA']:
-                        if moltype in othermol.keys():
-                            topfile.write('; Include topology for %s\n' % moltype)
-                            topfile.write('#include "%s.itp"\n\n' % moltype)
+    if soft == "Gromacs":
+        for moltype in ['Protein', 'DNA', 'RNA']:
+            if moltype in othermol.keys():
+                topfile.write('; Include topology for %s\n' % moltype)
+                topfile.write('#include "%s.itp"\n\n' % moltype)
 
-                    topfile.write('; Include topology for lipids\n')
+        topfile.write('; Include topology for lipids\n')
 
-                tops = {}
-                topolcompo = []
-                fifthdigit = False
-                for lip in mem.topolcomposition_set.all():
-                    if lip.topology.id not in tops.keys():
-                        lipname = lip.lipid.name
-                        i = 0
-                        while lipname in tops.values():
-                            lipname = '%s%s' % (lip.lipid.name, abc[i:i+1])
-                            i += 1
-                            fifthdigit = True
-                        tops[lip.topology.id] = lipname
-                        if soft == "Gromacs":
-                            topfile.write('#include "toppar/%s.itp"\n' % lipname)
-                    lipname = tops[lip.topology.id]
-                    topolcompo.append([lipname, lip.number])
-                    if lipname == lip.lipid.name:
-                        shutil.copy(lip.topology.itp_file.url[1:], topdir)
-                        if not mem.mem_file:
-                            shutil.copy(lip.topology.gro_file.url[1:], grodir)
+    tops = {}
+    topolcompo = []
+    fifthdigit = False
+    for lip in mem.topolcomposition_set.all():
+        if lip.topology.id not in tops.keys():
+            lipname = lip.lipid.name
+            i = 0
+            while lipname in tops.values():
+                lipname = '%s%s' % (lip.lipid.name, abc[i:i+1])
+                i += 1
+                fifthdigit = True
+            tops[lip.topology.id] = lipname
+            if soft == "Gromacs":
+                topfile.write('#include "toppar/%s.itp"\n' % lipname)
+        lipname = tops[lip.topology.id]
+        topolcompo.append([lipname, lip.number])
+        if lipname == lip.lipid.name:
+            shutil.copy(lip.topology.itp_file.url[1:], topdir)
+            if not mem.mem_file:
+                shutil.copy(lip.topology.gro_file.url[1:], grodir)
+        else:
+            infile = codecs.open(lip.topology.itp_file.url[1:], 'r', encoding='utf-8')
+            extension = os.path.splitext(lip.topology.itp_file.name)[1]
+            filedata = infile.read()
+            infile.close()
+            newdata = filedata.replace(' %s' % lip.lipid.name, lipname)
+            newdata2 = newdata.replace('%s ' % lip.lipid.name, lipname)
+            outfile = codecs.open('%s%s' % (os.path.join(topdir, lipname), extension),
+                                  'w', encoding='utf-8')
+            outfile.write(newdata2)
+            outfile.close()
+            if not mem.mem_file:
+                infile = codecs.open(lip.topology.gro_file.url[1:], 'r', encoding='utf-8')
+                extension = os.path.splitext(lip.topology.gro_file.name)[1]
+                filedata = infile.read()
+                infile.close()
+                newdata = filedata.replace('%s ' % lip.lipid.name, lipname)
+                outfile = codecs.open('%s%s' % (os.path.join(grodir, lipname), extension),
+                                      'w', encoding='utf-8')
+                outfile.write(newdata)
+                outfile.close()
+
+    # creation of the membrane file with the fifth digit 
+    memcompo = copy.deepcopy(topolcompo)
+    if mem.mem_file and fifthdigit == True:
+        if soft == "Gromacs":
+            memname2 = "%s_extended.gro" % os.path.splitext(os.path.basename(mem.mem_file.name))[0]
+            memfile2 = codecs.open(os.path.join(dirname, memname2), 'w', encoding='utf-8')
+            memfile2.write(headers[0])
+            memfile2.write(headers[1])
+            i = 0
+            resrename = True
+            while resrename == True and i < len(residues):
+                lipname = residues[i][0][0]
+                if lipname == memcompo[0][0][0:4]:
+                    lipname = memcompo[0][0]
+                    memcompo[0][1] -= 1
+                    if memcompo[0][1] == 0:
+                       memcompo.pop(0)
+                       if len(memcompo) == 0:
+                           resrename = False
+                for atom in residues[i]:
+                    if lipname[0:4] == atom[0]:
+                        memfile2.write('%5d%-5s%5s%5d%s' % (atom[2], lipname, atom[1], atom[3], atom[4]))
                     else:
-                        infile = codecs.open(lip.topology.itp_file.url[1:], 'r', encoding='utf-8')
-                        extension = os.path.splitext(lip.topology.itp_file.name)[1]
-                        filedata = infile.read()
-                        infile.close()
-                        newdata = filedata.replace(' %s' % lip.lipid.name, lipname)
-                        newdata2 = newdata.replace('%s ' % lip.lipid.name, lipname)
-                        outfile = codecs.open('%s%s' % (os.path.join(topdir, lipname), extension),
-                                              'w', encoding='utf-8')
-                        outfile.write(newdata2)
-                        outfile.close()
-                        if not mem.mem_file:
-                            infile = codecs.open(lip.topology.gro_file.url[1:], 'r', encoding='utf-8')
-                            extension = os.path.splitext(lip.topology.gro_file.name)[1]
-                            filedata = infile.read()
-                            infile.close()
-                            newdata = filedata.replace('%s ' % lip.lipid.name, lipname)
-                            outfile = codecs.open('%s%s' % (os.path.join(grodir, lipname), extension),
-                                                  'w', encoding='utf-8')
-                            outfile.write(newdata)
-                            outfile.close()
-
-                # creation of the membrane file with the fifth digit 
-                memcompo = copy.deepcopy(topolcompo)
-                if mem.mem_file and fifthdigit == True:
-                    if soft == "Gromacs":
-                        memname2 = "%s_extended.gro" % os.path.splitext(os.path.basename(mem.mem_file.name))[0]
-                        memfile2 = codecs.open(os.path.join(dirname, memname2), 'w', encoding='utf-8')
-                        memfile2.write(headers[0])
-                        memfile2.write(headers[1])
-                        i = 0
-                        resrename = True
-                        while resrename == True and i < len(residues):
-                            lipname = residues[i][0][0]
-                            if lipname == memcompo[0][0][0:4]:
-                                lipname = memcompo[0][0]
-                                memcompo[0][1] -= 1
-                                if memcompo[0][1] == 0:
-                                   memcompo.pop(0)
-                                   if len(memcompo) == 0:
-                                       resrename = False
-                            for atom in residues[i]:
-                                if lipname[0:4] == atom[0]:
-                                    memfile2.write('%5d%-5s%5s%5d%s' % (atom[2], lipname, atom[1], atom[3], atom[4]))
-                                else:
-                                    memfile2.write('%5d%-5s%5s%5d%s' % (atom[2], atom[0], atom[1], atom[3], atom[4]))
-                            i += 1
-                        while i < len(residues):
-                            for atom in residues[i]:
-                                memfile2.write('%5d%-5s%5s%5d%s' % (atom[2], atom[0], atom[1], atom[3], atom[4]))
-                            i += 1
-                        memfile2.write(headers[2])
-                        memfile2.close() 
-                    elif soft == "Charmm":
-                        memname2 = "%s_extended.crd" % os.path.splitext(os.path.basename(mem.mem_file.name))[0]
-                        memfile2 = codecs.open(os.path.join(dirname, memname2), 'w', encoding='utf-8')
-                        memfile2.write("%10d  EXT\n" % len(residues))
-                        i = 0
-                        resrename = True
-                        while resrename == True and i < len(residues):
-                            lipname = residues[i][0][0]
-                            if lipname == memcompo[0][0][0:4]:
-                                lipname = memcompo[0][0]
-                                memcompo[0][1] -= 1
-                                if memcompo[0][1] == 0:
-                                   memcompo.pop(0)
-                                   if len(memcompo) == 0:
-                                       resrename = False
-                            for atom in residues[i]:
-                                coord = atom[4].split()
-                                memfile2.write('%10d%10d  %-8s  %-8s%20.10f%20.10f%20.10f  MEMB      %-8s        0.0000000000\n'
-                                    % (atom[3], atom[2], lipname, atom[1], float(coord[0]), 
-                                    float(coord[2]), float(coord[2]), str(atom[2])))
-                            i += 1
-                        while i < len(residues):
-                            for atom in residues[i]:
-                                memfile2.write('%10d%10d  %-8s  %-8s%20.10f%20.10f%20.10f  MEMB      %-8s        0.0000000000\n'
-                                    % (atom[3], atom[2], atom[0], atom[1], float(coord[0]),
-                                    float(coord[2]), float(coord[2]), str(atom[2])))
-                            i += 1
-                        memfile2.close() 
+                        memfile2.write('%5d%-5s%5s%5d%s' % (atom[2], atom[0], atom[1], atom[3], atom[4]))
+                i += 1
+            while i < len(residues):
+                for atom in residues[i]:
+                    memfile2.write('%5d%-5s%5s%5d%s' % (atom[2], atom[0], atom[1], atom[3], atom[4]))
+                i += 1
+            memfile2.write(headers[2])
+            memfile2.close() 
+        elif soft == "Charmm":
+            memname2 = "%s_extended.crd" % os.path.splitext(os.path.basename(mem.mem_file.name))[0]
+            memfile2 = codecs.open(os.path.join(dirname, memname2), 'w', encoding='utf-8')
+            memfile2.write("%10d  EXT\n" % len(residues))
+            i = 0
+            resrename = True
+            while resrename == True and i < len(residues):
+                lipname = residues[i][0][0]
+                if lipname == memcompo[0][0][0:4]:
+                    lipname = memcompo[0][0]
+                    memcompo[0][1] -= 1
+                    if memcompo[0][1] == 0:
+                       memcompo.pop(0)
+                       if len(memcompo) == 0:
+                           resrename = False
+                for atom in residues[i]:
+                    coord = atom[4].split()
+                    memfile2.write('%10d%10d  %-8s  %-8s%20.10f%20.10f%20.10f  MEMB      %-8s        0.0000000000\n'
+                        % (atom[3], atom[2], lipname, atom[1], float(coord[0]), 
+                        float(coord[2]), float(coord[2]), str(atom[2])))
+                i += 1
+            while i < len(residues):
+                for atom in residues[i]:
+                    memfile2.write('%10d%10d  %-8s  %-8s%20.10f%20.10f%20.10f  MEMB      %-8s        0.0000000000\n'
+                        % (atom[3], atom[2], atom[0], atom[1], float(coord[0]),
+                        float(coord[2]), float(coord[2]), str(atom[2])))
+                i += 1
+            memfile2.close() 
                     
-                if soft == "Gromacs":
-                    if 'Water' in othermol.keys() and os.path.isfile(os.path.join(dirname, ffdir, 'watermodels.dat')):
-                        water = ''
-                        for line in open(os.path.join(dirname, ffdir, 'watermodels.dat')):
-                            if re.search(r'recommended', line):
-                                water = line.split()[0]
-                        if water:
-                            if os.path.isfile(os.path.join(dirname, ffdir, '%s.itp' % water)):
-                                topfile.write('\n; Include topology for water\n')
-                                topfile.write('#include "%s%s.itp"' % (ffdir, water))
-                    if 'Ion' in othermol.keys() and os.path.isfile(os.path.join(dirname, ffdir, 'ions.itp')):
-                        topfile.write('\n; Include topology for ions\n')
-                        topfile.write('#include "%sions.itp"\n' % ffdir)
+    if soft == "Gromacs":
+        if 'Water' in othermol.keys() and os.path.isfile(os.path.join(dirname, ffdir, 'watermodels.dat')):
+            water = ''
+            for line in open(os.path.join(dirname, ffdir, 'watermodels.dat')):
+                if re.search(r'recommended', line):
+                    water = line.split()[0]
+            if water:
+                if os.path.isfile(os.path.join(dirname, ffdir, '%s.itp' % water)):
+                    topfile.write('\n; Include topology for water\n')
+                    topfile.write('#include "%s%s.itp"' % (ffdir, water))
+        if 'Ion' in othermol.keys() and os.path.isfile(os.path.join(dirname, ffdir, 'ions.itp')):
+            topfile.write('\n; Include topology for ions\n')
+            topfile.write('#include "%sions.itp"\n' % ffdir)
 
-                topfile.write('\n[ system ]\n')
-                topfile.write('%s\n\n' % mem.name)
-                topfile.write('[ molecules ]\n')
-                if mem.mem_file:
-                    for mol in memresidues:
-                        if mol[2] != 'lipid':
-                            topfile.write('%-6s%10s\n' % (mol[0], mol[1]))
-                        else:
-                            nbmol = int(mol[1])
-                            i = 0
-                            while i < nbmol:
-                                mol = topolcompo.pop(0)
-                                topfile.write('%-6s%10s\n' % (mol[0], mol[1]))
-                                i += mol[1]
-                else:
-                    for mol in topolcompo:
-                        topfile.write('%-6s%10s\n' % (mol[0], mol[1]))
-                topfile.close()
+    topfile.write('\n[ system ]\n')
+    topfile.write('%s\n\n' % mem.name)
+    topfile.write('[ molecules ]\n')
+    if mem.mem_file:
+        for mol in memresidues:
+            if mol[2] != 'lipid':
+                topfile.write('%-6s%10s\n' % (mol[0], mol[1]))
+            else:
+                nbmol = int(mol[1])
+                i = 0
+                while i < nbmol:
+                    mol = topolcompo.pop(0)
+                    topfile.write('%-6s%10s\n' % (mol[0], mol[1]))
+                    i += mol[1]
+    else:
+        for mol in topolcompo:
+            topfile.write('%-6s%10s\n' % (mol[0], mol[1]))
+    topfile.close()
 
-                zipf = zipfile.ZipFile('%s.zip' % os.path.join(mediadir, 'tmp', rand, memname), 'w',
-                                       zipfile.ZIP_DEFLATED)
-                with cd(os.path.join(mediadir, 'tmp', rand)):
-                    zipdir(memname, zipf)
-                    image_data = open('%s.zip' % memname, 'rb')
-                zipf.close()
+    zipf = zipfile.ZipFile('%s.zip' % os.path.join(mediadir, 'tmp', rand, memname), 'w',
+                           zipfile.ZIP_DEFLATED)
+    with cd(os.path.join(mediadir, 'tmp', rand)):
+        zipdir(memname, zipf)
+        image_data = open('%s.zip' % memname, 'rb')
+    zipf.close()
 
-                shutil.rmtree(os.path.join(mediadir, 'tmp', rand), ignore_errors=True)
+    shutil.rmtree(os.path.join(mediadir, 'tmp', rand), ignore_errors=True)
 
     response = HttpResponse(image_data, content_type='application/zip')
     response['Content-Disposition'] = 'attachment; filename=%s.zip' % memname

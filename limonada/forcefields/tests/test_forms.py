@@ -117,15 +117,10 @@ class ForcefieldFormTest(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('name', form.errors)
 
-    def test_missing_software_raises_typeerror(self):
-        """clean() unconditionally does `cleaned_data.get('software')[0]`. When the software field itself
-        fails validation (e.g. missing/empty), Django's cleaned_data simply omits the key, so `.get()`
-        returns None and `[0]` raises TypeError instead of the form gracefully surfacing "this field is
-        required" like it does for every other missing field.
-        """
+    def test_missing_software_is_rejected(self):
         form = ForcefieldForm(data={})
-        with self.assertRaises(TypeError):
-            form.is_valid()
+        self.assertFalse(form.is_valid())
+        self.assertIn('software', form.errors)
 
 
 class FfCommentFormTest(TestCase):

@@ -22,24 +22,22 @@
 # standard library
 import os
 import shutil
-import tempfile
 
 # Django
 from django.contrib.auth.models import User
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 # Django apps
 from forcefields.models import Forcefield, Software
 from lipids.models import Lipid, ResidueList, Topology, TopologyResidue
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from membranes.functions import Atom, compo_isvalid, lipid_residues, membrane_residues, nb_lip_per_leaflet
 from membranes.models import MembraneTopol, TopolComposition
 
-
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
 
 # A minimal, well-formed .gro file for a coarse-grained lipid: this app's data model (Topology/ResidueList)
 # treats each MARTINI bead (PO4, GL1, ...) as its own .gro "residue" -- its own resid and its own resname
@@ -66,18 +64,7 @@ class AtomTest(TestCase):
         self.assertEqual(Atom('not a valid gro line\n', '.gro', 0), 'error')
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class LipidResiduesTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class LipidResiduesTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -109,22 +96,15 @@ class LipidResiduesTest(TestCase):
         self.assertEqual(lipidfirstres, {})
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class MembraneResiduesTest(TestCase):
+class MembraneResiduesTest(MediaRootTestCase):
 
     @classmethod
     def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        shutil.copy(os.path.join(settings.BASE_DIR, 'media', 'residuetypes.dat'),
-                    os.path.join(MEDIA_ROOT, 'residuetypes.dat'))
-        with open(os.path.join(MEDIA_ROOT, 'membrane.gro'), 'w') as f:
-            f.write(GRO_CONTENT)
         super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+        shutil.copy(os.path.join(settings.BASE_DIR, 'media', 'residuetypes.dat'),
+                    os.path.join(settings.MEDIA_ROOT, 'residuetypes.dat'))
+        with open(os.path.join(settings.MEDIA_ROOT, 'membrane.gro'), 'w') as f:
+            f.write(GRO_CONTENT)
 
     @classmethod
     def setUpTestData(cls):
@@ -153,22 +133,15 @@ class MembraneResiduesTest(TestCase):
         self.assertIn('POPC', resnames)
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class CompoIsvalidTest(TestCase):
+class CompoIsvalidTest(MediaRootTestCase):
 
     @classmethod
     def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        shutil.copy(os.path.join(settings.BASE_DIR, 'media', 'residuetypes.dat'),
-                    os.path.join(MEDIA_ROOT, 'residuetypes.dat'))
-        with open(os.path.join(MEDIA_ROOT, 'membrane.gro'), 'w') as f:
-            f.write(GRO_CONTENT)
         super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+        shutil.copy(os.path.join(settings.BASE_DIR, 'media', 'residuetypes.dat'),
+                    os.path.join(settings.MEDIA_ROOT, 'residuetypes.dat'))
+        with open(os.path.join(settings.MEDIA_ROOT, 'membrane.gro'), 'w') as f:
+            f.write(GRO_CONTENT)
 
     @classmethod
     def setUpTestData(cls):
@@ -198,18 +171,7 @@ class CompoIsvalidTest(TestCase):
         self.assertEqual(len(errors), 1)
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class NbLipPerLeafletTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class NbLipPerLeafletTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):

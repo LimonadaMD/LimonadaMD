@@ -49,8 +49,11 @@
                 <a href="{{ membranetopol.mem_file.url }}" class="text-success" target="blank">
                     {{ membranetopol.mem_file.url|basename }}</a>,
               {% endif %}
-              <a href="{{ membranetopol.compo_file.url }}" class="text-success" target="blank">
-                  {{ membranetopol.compo_file.url|basename }}</a><br>
+              {% if membranetopol.compo_file %}
+                <a href="{{ membranetopol.compo_file.url }}" class="text-success" target="blank">
+                    {{ membranetopol.compo_file.url|basename }}</a>
+              {% endif %}
+              <br>
               {% if membranetopol.other_file %}
                 <a><i id="zip_toggle" class="text-success fas fa-chevron-circle-right icon-4x" data-toggle="collapse"
                       data-target=".collapse-zip" aria-expanded="false" onclick="toggle(this.id)"></i></a>

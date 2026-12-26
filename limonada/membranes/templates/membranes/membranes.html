@@ -186,9 +186,11 @@
                 {% if membrane.mem_file %}
                   <a href="{{ membrane.mem_file.url }}" class="text-success" target="blank">
                       Membrane</a>
+                  {% if membrane.compo_file %}
                   <a href="{{ membrane.compo_file.url }}" class="text-success" target="blank">
                       Composition</a>
-                {% else %}
+                  {% endif %}
+                {% elif membrane.compo_file %}
                   <a href="{{ membrane.compo_file.url }}" class="text-info" target="blank">
                       Composition</a>
                 {% endif %}

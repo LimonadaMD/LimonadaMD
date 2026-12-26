@@ -19,26 +19,19 @@
 #    You should have received a copy of the GNU General Public License
 #    along with Limonada.  If not, see <http://www.gnu.org/licenses/>.
 
-# standard library
-import os
-import shutil
-import tempfile
-
 # Django
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 # Django apps
 from forcefields.models import Forcefield, Software
 from membranes.models import MembraneTopol
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from properties.forms import LI_PropertyAdminForm, LI_PropertyForm, SelectForm
 from properties.models import AnalysisSoftware
-
-
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
 
 
 class SelectFormTest(TestCase):
@@ -49,18 +42,7 @@ class SelectFormTest(TestCase):
         self.assertTrue(form.is_valid())
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class LI_PropertyFormTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class LI_PropertyFormTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):

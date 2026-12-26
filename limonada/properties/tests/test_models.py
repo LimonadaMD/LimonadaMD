@@ -21,25 +21,22 @@
 
 # standard library
 import os
-import shutil
-import tempfile
 
 # Django
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 # Django apps
 from forcefields.models import Forcefield, Software
 from membranes.models import MembraneTopol
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from properties.models import AnalysisSoftware, LI_Property, directory_path, validate_file_extension, \
     validate_file_size
-
-
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
 
 
 class ValidatorsTest(TestCase):
@@ -59,26 +56,15 @@ class ValidatorsTest(TestCase):
             validate_file_size(SimpleUploadedFile('data.xvg', b'x' * (209715 + 1)))
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class DirectoryPathTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class DirectoryPathTest(MediaRootTestCase):
 
     def test_builds_path_from_search_name(self):
         instance = LI_Property(search_name='LIM1_Area_per_lipid-1')
         self.assertEqual(directory_path(instance, 'data.xvg'), 'properties/LIM1_Area_per_lipid-1.xvg')
 
     def test_removes_existing_file_at_target_path(self):
-        os.makedirs(os.path.join(MEDIA_ROOT, 'properties'), exist_ok=True)
-        target = os.path.join(MEDIA_ROOT, 'properties', 'LIM1_Area_per_lipid-1.xvg')
+        os.makedirs(os.path.join(settings.MEDIA_ROOT, 'properties'), exist_ok=True)
+        target = os.path.join(settings.MEDIA_ROOT, 'properties', 'LIM1_Area_per_lipid-1.xvg')
         with open(target, 'w') as f:
             f.write('stale')
         instance = LI_Property(search_name='LIM1_Area_per_lipid-1')
@@ -86,18 +72,7 @@ class DirectoryPathTest(TestCase):
         self.assertFalse(os.path.isfile(target))
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class LI_PropertyModelTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class LI_PropertyModelTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):

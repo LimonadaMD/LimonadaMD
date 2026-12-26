@@ -21,8 +21,6 @@
 
 # standard library
 import os
-import shutil
-import tempfile
 
 # Django
 from django.contrib.auth.models import User
@@ -30,32 +28,17 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 # Django apps
 from forcefields.models import Forcefield, Software
 from lipids.models import Lipid, Topology
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from membranes.models import (Composition, MemComment, Membrane, MembraneDoi, MembraneProt, MembraneTag,
                               MembraneTopol, TopolComposition, directory_path, validate_file_extension,
                               validate_mem_size, validate_other_size, validate_otherfile_extension)
-
-
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
-
-
-def create_membranetopol(**kwargs):
-    """MembraneTopol.objects.create() is broken (see MembraneTopolModelTest.test_objects_create_raises_
-    integrity_error for why): Model.objects.create() saves with force_insert=True, and MembraneTopol.save()
-    unconditionally forwards that same force_insert=True into a *second* super().save() call after the row
-    already has a pk, causing a duplicate-primary-key IntegrityError. The real application never hits this
-    because its views always call plain `instance.save()` (force_insert defaults to False), so fixtures here
-    do the same instead of using the manager's .create().
-    """
-    instance = MembraneTopol(**kwargs)
-    instance.save()
-    return instance
 
 
 class ValidatorsTest(TestCase):
@@ -94,26 +77,15 @@ class ValidatorsTest(TestCase):
             validate_other_size(f)
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class DirectoryPathTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class DirectoryPathTest(MediaRootTestCase):
 
     def test_builds_path_from_id_and_name(self):
         instance = MembraneTopol(id=7, name='DPPC bilayer')
         self.assertEqual(directory_path(instance, 'file.gro'), 'membranes/LIM7_DPPC_bilayer.gro')
 
     def test_removes_existing_file_at_target_path(self):
-        os.makedirs(os.path.join(MEDIA_ROOT, 'membranes'), exist_ok=True)
-        target = os.path.join(MEDIA_ROOT, 'membranes', 'LIM7_DPPC_bilayer.gro')
+        os.makedirs(os.path.join(settings.MEDIA_ROOT, 'membranes'), exist_ok=True)
+        target = os.path.join(settings.MEDIA_ROOT, 'membranes', 'LIM7_DPPC_bilayer.gro')
         with open(target, 'w') as f:
             f.write('stale')
         instance = MembraneTopol(id=7, name='DPPC bilayer')
@@ -121,18 +93,7 @@ class DirectoryPathTest(TestCase):
         self.assertFalse(os.path.isfile(target))
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class MembraneTopolModelTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class MembraneTopolModelTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -160,15 +121,10 @@ class MembraneTopolModelTest(TestCase):
         self.membranetopol.save()
         self.assertEqual(1, self.membranetopol.pk)
 
-    def test_objects_create_raises_integrity_error(self):
-        """Model.objects.create() saves with force_insert=True. MembraneTopol.save() unconditionally
-        forwards that into a second super().save() call after the row already has a pk, so the second
-        insert collides with the first. This is a real latent bug in the custom save() override -- it just
-        never surfaces in production because views always call plain `instance.save()`.
-        """
-        with self.assertRaises(IntegrityError):
-            MembraneTopol.objects.create(name='DPPC bilayer', software=self.software, forcefield=self.forcefield,
-                                         temperature=310, equilibration=100, curator=self.user)
+    def test_objects_create(self):
+        mt = MembraneTopol.objects.create(name='DPPC bilayer', software=self.software, forcefield=self.forcefield,
+                                          temperature=310, equilibration=100, curator=self.user)
+        self.assertTrue(MembraneTopol.objects.filter(pk=mt.pk).exists())
 
     def test_object_name_is_name(self):
         self.assertEqual(str(self.membranetopol), 'DPPC bilayer')
@@ -198,18 +154,7 @@ class MembraneTopolModelTest(TestCase):
         self.assertTrue(self.membranetopol.mem_file)
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class TopolCompositionModelTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class TopolCompositionModelTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -226,7 +171,7 @@ class TopolCompositionModelTest(TestCase):
     def setUp(self):
         # built fresh per test (rather than in setUpTestData) since test_membrane_on_delete_cascade deletes it,
         # and Django 2.2's setUpTestData fixtures are a single shared instance, not reset between tests
-        self.membranetopol = create_membranetopol(name='DPPC bilayer', software=self.software,
+        self.membranetopol = MembraneTopol.objects.create(name='DPPC bilayer', software=self.software,
                                                    forcefield=self.forcefield, temperature=310, equilibration=100,
                                                    curator=self.user)
 
@@ -315,18 +260,7 @@ class CompositionModelTest(TestCase):
         self.assertEqual(Composition.objects.count(), 0)
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class MemCommentModelTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class MemCommentModelTest(MediaRootTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -338,7 +272,7 @@ class MemCommentModelTest(TestCase):
 
     def setUp(self):
         # built fresh per test since test_membrane_on_delete_cascade deletes it
-        self.membranetopol = create_membranetopol(name='DPPC bilayer', software=self.software,
+        self.membranetopol = MembraneTopol.objects.create(name='DPPC bilayer', software=self.software,
                                                    forcefield=self.forcefield, temperature=310, equilibration=100,
                                                    curator=self.user)
 

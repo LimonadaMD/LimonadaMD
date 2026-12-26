@@ -138,8 +138,8 @@ class FfComment(models.Model):
     date = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return '%s %s %s %s' % (self.user.username, self.forcefield.software.name, self.forcefield.name,
-                                localize(self.date))
+        return '%s %s %s %s' % (self.user.username, self.forcefield.software.all()[0].name,
+                                self.forcefield.name, localize(self.date))
 
 
 @receiver(pre_delete, sender=Forcefield)

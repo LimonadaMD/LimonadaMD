@@ -213,20 +213,12 @@ class MailViewTest(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn('/login/', response.url)
 
-    def test_no_recognized_object_param_raises_nameerror(self):
-        """mail() only defines `curatorid`/`email` inside the `if name != '':` block (reached when a
-        recognized param maps to an *existing* object), but unconditionally reads `curatorid` right after
-        building `data`. Requesting the page with no object param -- or a param pointing at a non-existent
-        object -- leaves `name` as '' and crashes with NameError instead of rendering a generic mail form.
-        """
+    def test_without_known_object_is_not_found(self):
         self.client.login(username='john', password='johnpassword')
-        with self.assertRaises(NameError):
-            self.client.get(reverse('mail'))
+        for params in ({}, {'refid': ''}, {'refid': '9999'}, {'refid': 'abc'}):
+            self.assertEqual(self.client.get(reverse('mail'), params).status_code, 404)
 
-    def test_unknown_object_id_raises_nameerror(self):
-        self.client.login(username='john', password='johnpassword')
-        with self.assertRaises(NameError):
-            self.client.get(reverse('mail'), {'refid': '9999'})
+
 
     def test_get_with_known_reference_prefills_curator(self):
         self.client.login(username='john', password='johnpassword')

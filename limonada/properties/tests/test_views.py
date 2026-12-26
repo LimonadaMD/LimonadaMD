@@ -20,16 +20,13 @@
 #    along with Limonada.  If not, see <http://www.gnu.org/licenses/>.
 
 # standard library
-import os
-import shutil
 import simplejson
-import tempfile
 from unittest.mock import patch
 
 # Django
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 # Django apps
@@ -37,30 +34,12 @@ from forcefields.models import Forcefield, Software
 from membranes.models import MembraneTopol
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from properties.models import AnalysisSoftware, LI_Property
 
 
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
-
 BOKEH_DATA_PATCH_TARGET = 'properties.views.bokeh_data'
 BOKEH_DATA_STUB = (True, '<script>stub</script>', '<div>stub</div>')
-
-
-class MediaRootTestCase(TestCase):
-    'Base class for tests that need an LI_Property, isolated from the real media dir.'
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        cls._media_root_override = override_settings(MEDIA_ROOT=MEDIA_ROOT)
-        cls._media_root_override.enable()
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._media_root_override.disable()
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
 
 
 class PropListViewTest(MediaRootTestCase):

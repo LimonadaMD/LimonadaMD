@@ -21,17 +21,14 @@
 
 # standard library
 import os
-import shutil
-import tempfile
 
 # Django
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.conf import settings
+from django.test import SimpleTestCase
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from properties.functions import bokeh_data, get_float, properties_types
-
-
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
 
 
 class GetFloatTest(SimpleTestCase):
@@ -52,21 +49,10 @@ class PropertiesTypesTest(SimpleTestCase):
         self.assertEqual(types['ORD'], 'Order_parameter')
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT)
-class BokehDataTest(TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
+class BokehDataTest(MediaRootTestCase):
 
     def _write(self, name, content):
-        path = os.path.join(MEDIA_ROOT, name)
+        path = os.path.join(settings.MEDIA_ROOT, name)
         with open(path, 'w') as f:
             f.write(content)
         return name

@@ -20,40 +20,22 @@
 #    along with Limonada.  If not, see <http://www.gnu.org/licenses/>.
 
 # standard library
-import os
-import shutil
 import simplejson
-import tempfile
 
 # Django
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from forcefields.models import Forcefield, Software
 
 
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
-
-
-class MediaRootTestCase(TestCase):
+class ForcefieldsTestCase(MediaRootTestCase):
     'Base class for tests that need a Forcefield with a real ff_file, isolated from the real media dir.'
-
-    @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        cls._media_root_override = override_settings(MEDIA_ROOT=MEDIA_ROOT)
-        cls._media_root_override.enable()
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._media_root_override.disable()
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
 
     @classmethod
     def _create_forcefield(cls, curator, software, name='martini 2.0'):
@@ -63,7 +45,7 @@ class MediaRootTestCase(TestCase):
         return instance
 
 
-class FfListViewTest(MediaRootTestCase):
+class FfListViewTest(ForcefieldsTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -97,7 +79,7 @@ class FfListViewTest(MediaRootTestCase):
         self.assertEqual(response.context['per_page'], 25)
 
 
-class FfDetailViewTest(MediaRootTestCase):
+class FfDetailViewTest(ForcefieldsTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -114,14 +96,11 @@ class FfDetailViewTest(MediaRootTestCase):
         self.assertEqual(list(response.context['comments']), [])
 
     def test_authenticated_user_can_comment_and_curator_is_notified(self):
-        """Also confirms the FfComment "None" data-quality bug (see forcefields/tests/test_models.py)
-        doesn't stop the notification email from being sent -- it just corrupts its subject line.
-        """
         self.client.login(username='john', password='johnpassword')
         response = self.client.post(reverse('ffdetail', args=[self.forcefield.pk]), {'comment': 'Nice!'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn('None_martini 2.0', mail.outbox[0].subject)
+        self.assertIn('Gromacs_martini 2.0', mail.outbox[0].subject)
 
     def test_curator_commenting_sends_no_email(self):
         self.client.login(username='paul', password='paulpassword')
@@ -129,7 +108,7 @@ class FfDetailViewTest(MediaRootTestCase):
         self.assertEqual(len(mail.outbox), 0)
 
 
-class FfCreateUpdateDeleteViewTest(MediaRootTestCase):
+class FfCreateUpdateDeleteViewTest(ForcefieldsTestCase):
     'FfCreate/FfUpdate exercise ForcefieldForm.clean() (covered in test_forms.py), so only reachability/'
     'ownership are tested here.'
 

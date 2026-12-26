@@ -20,16 +20,13 @@
 #    along with Limonada.  If not, see <http://www.gnu.org/licenses/>.
 
 # standard library
-import os
-import shutil
 import simplejson
-import tempfile
 
 # Django
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 # Django apps
@@ -37,36 +34,16 @@ from forcefields.models import Forcefield, Software
 from lipids.models import Lipid, Topology
 
 # local Django
+from limonada.testcase import MediaRootTestCase
+from properties.models import LI_Property
 from membranes.models import Membrane, MembraneDoi, MembraneProt, MembraneTag, MembraneTopol, TopolComposition
 
 
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
-
-
-class MediaRootTestCase(TestCase):
+class MembranesTestCase(MediaRootTestCase):
     'Base class for tests that need a MembraneTopol with real files, isolated from the real media dir.'
 
     @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        cls._media_root_override = override_settings(MEDIA_ROOT=MEDIA_ROOT)
-        cls._media_root_override.enable()
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._media_root_override.disable()
-        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
-        super().tearDownClass()
-
-    @classmethod
     def _create_membranetopol(cls, software, forcefield, curator, name='DPPC bilayer', with_compo_file=True):
-        """Builds via instance.save(), never MembraneTopol.objects.create() -- that hits a real bug in the
-        model's custom save() override (force_insert=True gets forwarded into a second, colliding INSERT;
-        see membranes/tests/test_models.py::test_objects_create_raises_integrity_error). Also always attaches
-        a compo_file: mem_detail.html/membranes.html read `.compo_file.url` with no `{% if %}` guard, so a
-        MembraneTopol without one 500s on render -- see test_detail_without_compo_file_500s below.
-        """
         instance = MembraneTopol(name=name, software=software, forcefield=forcefield, temperature=310,
                                  equilibration=100, curator=curator)
         if with_compo_file:
@@ -75,7 +52,7 @@ class MediaRootTestCase(TestCase):
         return instance
 
 
-class MemListViewTest(MediaRootTestCase):
+class MemListViewTest(MembranesTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -109,7 +86,7 @@ class MemListViewTest(MediaRootTestCase):
         self.assertEqual(response.context['per_page'], 25)
 
 
-class MemDetailViewTest(MediaRootTestCase):
+class MemDetailViewTest(MembranesTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -129,16 +106,18 @@ class MemDetailViewTest(MediaRootTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['rep'], 'spacefill') # CG forcefield uses spacefill representation
 
-    def test_detail_without_compo_file_500s(self):
-        """Documents the template gap noted above: neither mem_detail.html nor membranes.html guards
-        `.compo_file.url` with an `{% if %}`, so a MembraneTopol saved without one raises instead of
-        rendering. Real MemCreate/MemUpdate submissions always populate compo_file, so this never surfaces
-        in production -- but it means this field is not actually optional in practice despite blank=True.
-        """
+    def test_pages_without_compo_file_render(self):
         no_compo = self._create_membranetopol(self.software, self.forcefield, self.curator, name='No compo',
                                                with_compo_file=False)
-        with self.assertRaises(ValueError):
-            self.client.get(reverse('memdetail', args=[no_compo.pk]))
+        for url in (reverse('memdetail', args=[no_compo.pk]), reverse('memlist')):
+            self.assertContains(self.client.get(url), 'No compo')
+
+    def test_contact_form_of_a_property_renders(self):
+        prop = LI_Property.objects.create(prop='APL', membranetopol=self.membranetopol, index=1,
+                                          curator=self.curator, search_name='LIM1_APL-1')
+        self.client.login(username='john', password='johnpassword')
+        response = self.client.get(reverse('mail'), {'propid': prop.pk})
+        self.assertContains(response, 'property entry (LIM1_APL-1)')
 
     def test_authenticated_user_can_comment_and_curator_is_notified(self):
         self.client.login(username='john', password='johnpassword')
@@ -152,7 +131,7 @@ class MemDetailViewTest(MediaRootTestCase):
         self.assertEqual(len(mail.outbox), 0)
 
 
-class MemDeleteViewTest(MediaRootTestCase):
+class MemDeleteViewTest(MembranesTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -179,7 +158,6 @@ class MemDeleteViewTest(MediaRootTestCase):
         self.assertRedirects(response, reverse('homepage'))
 
     def test_curator_can_delete(self):
-        'MemDelete needs a linked Membrane -- see test_delete_without_membrane_crashes for why.'
         self.membranetopol.membrane = Membrane.objects.create(name='LIM1')
         self.membranetopol.save()
         self.client.login(username='john', password='johnpassword')
@@ -187,18 +165,14 @@ class MemDeleteViewTest(MediaRootTestCase):
         self.assertRedirects(response, reverse('memlist'))
         self.assertFalse(MembraneTopol.objects.filter(pk=self.membranetopol.pk).exists())
 
-    def test_delete_without_membrane_crashes(self):
-        """MemDelete() does `m = mt.membrane; mt.delete(); if not ...: m.delete()` unconditionally -- if
-        `membrane` (nullable on the model) was never set, `m` is None and `m.delete()` raises. Real
-        MemCreate/MemUpdate submissions always attach a Membrane, so this never surfaces in production.
-        """
+    def test_delete_without_membrane(self):
         self.assertIsNone(self.membranetopol.membrane)
         self.client.login(username='john', password='johnpassword')
-        with self.assertRaises(AttributeError):
-            self.client.post(reverse('memdelete', args=[self.membranetopol.pk]))
+        response = self.client.post(reverse('memdelete', args=[self.membranetopol.pk]))
+        self.assertRedirects(response, reverse('memlist'))
 
 
-class MemCreateUpdatePermissionTest(MediaRootTestCase):
+class MemCreateUpdatePermissionTest(MembranesTestCase):
     """MemCreate/MemUpdate run a full membrane-composition analysis pipeline on real uploaded files (via
     membraneanalysis(), itself covered indirectly through membranes/tests/test_functions.py), so only
     URL-reachability, auth and ownership behaviour are exercised here -- mirroring the same bounded scope
@@ -239,7 +213,7 @@ class MemCreateUpdatePermissionTest(MediaRootTestCase):
         self.assertRedirects(response, reverse('homepage'))
 
 
-class MembraneTopolAutocompleteViewTest(MediaRootTestCase):
+class MembraneTopolAutocompleteViewTest(MembranesTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -302,7 +276,7 @@ class MembraneTagAutocompleteViewTest(TestCase):
         self.assertEqual(len(data['results']), 1)
 
 
-class GetLipTopsViewTest(MediaRootTestCase):
+class GetLipTopsViewTest(MembranesTestCase):
 
     @classmethod
     def setUpTestData(cls):
@@ -329,23 +303,7 @@ class GetLipTopsViewTest(MediaRootTestCase):
 
 
 class GetFilesViewTest(TestCase):
-    """GetFiles() packages real files into a zip -- too heavy to exercise the happy path here (mirrors the
-    same scoping decision as GetFilesViewTest's siblings). Its early-exit boundary conditions are covered
-    below, and they reveal a real bug: `memname` is only assigned inside the nested
-    `if MembraneTopol.objects.filter(id=memid).exists():` block, but the final
-    `response['Content-Disposition'] = '...%s.zip' % memname` sits outside every conditional at the
-    function's top level. So *any* request without a valid, existing memid raises NameError instead of
-    returning an empty/graceful response.
-    """
 
-    def test_missing_memid_raises_nameerror(self):
-        with self.assertRaises(NameError):
-            self.client.get(reverse('getfiles'))
-
-    def test_empty_memid_raises_nameerror(self):
-        with self.assertRaises(NameError):
-            self.client.get(reverse('getfiles'), {'memid': ''})
-
-    def test_unknown_memid_raises_nameerror(self):
-        with self.assertRaises(NameError):
-            self.client.get(reverse('getfiles'), {'memid': '9999'})
+    def test_without_known_membrane_is_not_found(self):
+        for params in ({}, {'memid': ''}, {'memid': '9999'}, {'memid': 'abc'}):
+            self.assertEqual(self.client.get(reverse('getfiles'), params).status_code, 404)

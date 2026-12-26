@@ -33,23 +33,20 @@ from django.contrib.auth.models import User
 from django.conf import settings
 from django.core.files import File
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 # Django apps
 from forcefields.models import Forcefield, Software
 from homepage.models import Reference
 
 # local Django
+from limonada.testcase import MediaRootTestCase
 from lipids.forms import (LipidAdminForm, LipidForm, LmidForm, ResidueListAdminForm, SelectLipidForm,
                           SelectTopologyForm, TopCommentAdminForm, TopCommentForm, TopologyAdminForm, TopologyForm)
 from lipids.models import Lipid, Topology, TopComment
 
 
 MEDIA_INIT = settings.MEDIA_ROOT
-MEDIA_ROOT = os.path.join(tempfile.mkdtemp(), 'media')
-MEDIA_TMP = os.path.join(MEDIA_ROOT, 'tmp')
-MEDIA_LIPIDS = os.path.join(MEDIA_ROOT, 'lipids')
-MEDIA_TOPOLOGIES = os.path.join(MEDIA_ROOT, 'topologies')
 
 
 class LmidFormTest(TestCase):
@@ -82,29 +79,18 @@ class LmidFormTest(TestCase):
         self.assertFalse(form.is_valid())
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT) # Tests are run in a temporary media directory
-class LipidFormTest(TestCase):
+class LipidFormTest(MediaRootTestCase):
 
     def _create_image(self, ext, size):
-        with tempfile.NamedTemporaryFile(suffix='.%s' % ext.lower(), delete=False, dir=MEDIA_ROOT) as f:
+        with tempfile.NamedTemporaryFile(suffix='.%s' % ext.lower(), delete=False, dir=settings.MEDIA_ROOT) as f:
             image = Image.new('RGB', (size, size), 'white')
             image.save(f, 'PNG' if ext.upper() == 'PNG' else 'JPEG')
         return open(f.name, mode='rb')
 
     @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT)
-        super().tearDownClass()
-
-    @classmethod
     def setUpTestData(cls):
-        os.makedirs(MEDIA_LIPIDS, exist_ok=True)
-        shutil.copy(os.path.join(MEDIA_INIT, 'residuetypes.dat'), os.path.join(MEDIA_ROOT, 'residuetypes.dat'))
+        os.makedirs(os.path.join(settings.MEDIA_ROOT, 'lipids'), exist_ok=True)
+        shutil.copy(os.path.join(MEDIA_INIT, 'residuetypes.dat'), os.path.join(settings.MEDIA_ROOT, 'residuetypes.dat'))
         User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
 
     def setUp(self):
@@ -151,7 +137,7 @@ class LipidFormTest(TestCase):
         self.assertFalse(form.is_valid())
 
     def test_form_with_wrong_image_extension_is_invalid(self):
-        with tempfile.NamedTemporaryFile(suffix='.gif', delete=False, dir=MEDIA_ROOT) as f:
+        with tempfile.NamedTemporaryFile(suffix='.gif', delete=False, dir=settings.MEDIA_ROOT) as f:
             Image.new('RGB', (10, 10), 'white').save(f, 'GIF')
         with open(f.name, mode='rb') as gif:
             img = SimpleUploadedFile(name='popc.gif', content=gif.read(), content_type='image/gif')
@@ -175,28 +161,16 @@ class SelectTopologyFormTest(TestCase):
         self.assertTrue(form.is_valid())
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT) # Tests are run in a temporary media directory
-class TopologyFormTest(TestCase):
+class TopologyFormTest(MediaRootTestCase):
 
     def _create_file(self, ext, content='x\n'):
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.%s' % ext.lower(), delete=False, dir=MEDIA_ROOT) as f:
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.%s' % ext.lower(), delete=False, dir=settings.MEDIA_ROOT) as f:
             f.write(content)
         return open(f.name, mode='rb')
 
     @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT)
-        super().tearDownClass()
-
-    @classmethod
     def setUpTestData(cls):
-        os.makedirs(MEDIA_TMP, exist_ok=True)
-        os.makedirs(MEDIA_TOPOLOGIES, exist_ok=True)
+        os.makedirs(os.path.join(settings.MEDIA_ROOT, 'topologies'), exist_ok=True)
         User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
         cls.gromacs = Software.objects.create(name='Gromacs', abbreviation='GR51')
         cls.charmm = Software.objects.create(name='Charmm', abbreviation='CH42')
@@ -301,24 +275,13 @@ class TopCommentFormTest(TestCase):
         self.assertTrue(form.is_valid())
 
 
-@override_settings(MEDIA_ROOT=MEDIA_ROOT) # Tests are run in a temporary media directory
-class AdminFormsTest(TestCase):
+class AdminFormsTest(MediaRootTestCase):
     'Light smoke tests for the Django-admin-only ModelForms (fields = "__all__")'
 
     @classmethod
-    def setUpClass(cls):
-        os.makedirs(MEDIA_ROOT, exist_ok=True)
-        super().setUpClass()
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_ROOT)
-        super().tearDownClass()
-
-    @classmethod
     def setUpTestData(cls):
-        os.makedirs(MEDIA_LIPIDS, exist_ok=True)
-        shutil.copy(os.path.join(MEDIA_INIT, 'residuetypes.dat'), os.path.join(MEDIA_ROOT, 'residuetypes.dat'))
+        os.makedirs(os.path.join(settings.MEDIA_ROOT, 'lipids'), exist_ok=True)
+        shutil.copy(os.path.join(MEDIA_INIT, 'residuetypes.dat'), os.path.join(settings.MEDIA_ROOT, 'residuetypes.dat'))
         cls.user = User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
         ff_file = SimpleUploadedFile('martini.zip', b'fake-zip-content')
         cls.forcefield = Forcefield.objects.create(name='martini 2.0', ff_file=ff_file, curator=cls.user)
@@ -346,7 +309,7 @@ class AdminFormsTest(TestCase):
         self.assertFalse(form.is_valid())
 
     def _png_bytes(self):
-        buf = tempfile.NamedTemporaryFile(suffix='.png', delete=False, dir=MEDIA_ROOT)
+        buf = tempfile.NamedTemporaryFile(suffix='.png', delete=False, dir=settings.MEDIA_ROOT)
         Image.new('RGB', (10, 10), 'white').save(buf, 'PNG')
         buf.close()
         with open(buf.name, 'rb') as f:

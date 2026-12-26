@@ -528,7 +528,7 @@ def get_residues(structure_file):
                     residues.append(atom[0])
         else:
             error = True
-    elif extension == ".pdb":
+    elif ext == ".pdb":
         for line in lines:
             if line[:6] == "TITLE ":
                 title = line
