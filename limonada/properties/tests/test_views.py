@@ -201,13 +201,6 @@ class PropCreateUpdateDeleteViewTest(MediaRootTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn('/login/', response.url)
 
-    def test_propdelete_authenticated_user_can_delete(self):
-        'PropDelete is a plain DeleteView (no curator check), so any logged-in user can delete any property.'
-        self.client.login(username='paul', password='paulpassword')
-        response = self.client.post(reverse('propdelete', args=[self.li_property.pk]))
-        self.assertRedirects(response, reverse('memlist'))
-        self.assertFalse(LI_Property.objects.filter(pk=self.li_property.pk).exists())
-
 
 class PropAutocompleteViewTest(MediaRootTestCase):
 

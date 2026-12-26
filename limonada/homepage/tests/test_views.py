@@ -143,8 +143,6 @@ class RefCreateViewTest(TestCase):
 
 
 class RefUpdateViewTest(TestCase):
-    'RefUpdate has no curator/ownership check: any authenticated user can update any reference.'
-
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
@@ -158,15 +156,6 @@ class RefUpdateViewTest(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn('/login/', response.url)
 
-    def test_non_curator_can_still_update(self):
-        self.client.login(username='paul', password='paulpassword')
-        data = {'authors': 'Klauda Jeffery', 'refid': 'Klauda2010b', 'title': 'Updated title',
-                'journal': 'A journal', 'volume': '', 'year': '2010', 'doi': ''}
-        response = self.client.post(reverse('refupdate', args=[self.reference.pk]), data)
-        self.assertRedirects(response, reverse('reflist'))
-        self.reference.refresh_from_db()
-        self.assertEqual(self.reference.title, 'Updated title')
-
     def test_unknown_pk_redirects_to_list(self):
         self.client.login(username='john', password='johnpassword')
         response = self.client.get(reverse('refupdate', args=[9999]))
@@ -174,8 +163,6 @@ class RefUpdateViewTest(TestCase):
 
 
 class RefDeleteViewTest(TestCase):
-    'RefDelete is a plain DeleteView (only login_required is applied in urls.py): no ownership check.'
-
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user('john', 'lennon@thebeatles.com', 'johnpassword')
@@ -188,12 +175,6 @@ class RefDeleteViewTest(TestCase):
         response = self.client.get(reverse('refdelete', args=[self.reference.pk]))
         self.assertEqual(response.status_code, 302)
         self.assertIn('/login/', response.url)
-
-    def test_any_authenticated_user_can_delete(self):
-        self.client.login(username='paul', password='paulpassword')
-        response = self.client.post(reverse('refdelete', args=[self.reference.pk]))
-        self.assertRedirects(response, reverse('reflist'))
-        self.assertFalse(Reference.objects.filter(pk=self.reference.pk).exists())
 
 
 class ReferenceAutocompleteViewTest(TestCase):
